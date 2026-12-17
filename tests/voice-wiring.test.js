@@ -15,3 +15,8 @@ test("the mic button hands the click's own cx to voiceClick", () => {
   assert.match(main, /voiceClick\(cx\)\s*\{/);
   assert.match(main, /on_click\(\(_?e\w*, cx\) => this\.voiceClick\(cx\)\)|square\("st-voice",[^\n]*\(_?e\w*, cx\) => this\.voiceClick\(cx\)/);
 });
+
+test("the status bar reconciles the saved voice state with voice.sh status when it starts", () => {
+  assert.match(main, /reconcile\(/);
+  assert.match(main, /\["status"\]|, "status"/);
+});

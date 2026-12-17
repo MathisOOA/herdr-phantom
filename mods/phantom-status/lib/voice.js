@@ -11,6 +11,11 @@ export function nextAction(state) {
   return "ignore";
 }
 
+/** The state to show at startup: what voice.sh reports wins over whatever was saved before a restart. */
+export function reconcile(_saved, scriptStatus) {
+  return scriptStatus === RECORDING || scriptStatus === TRANSCRIBING ? scriptStatus : IDLE;
+}
+
 const MESSAGES = {
   1: "Not recording",
   2: "No speech heard",
