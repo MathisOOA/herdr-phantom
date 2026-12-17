@@ -47,6 +47,7 @@ const HANGING = ["hang-ivy", "hang-pink"];
 // Headlines on the newspaper clippings pinned between things on the wall.
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
 const COURIER = "courier";
+const SAFE_OPEN_MS = 2600;
 
 // A soft contact shadow on the floor, centred on x, its middle on the floor line y.
 function shade(x, y, w, h, o = 0.3) {
@@ -254,6 +255,8 @@ export default class Office extends View {
         this.finishes.push(now);
         this.loot = addLoot(this.loot, dayOf(new Date(now)), 1);
         saveJson("office.loot", this.loot);
+        this.safeOpen = now + SAFE_OPEN_MS;
+        cx.timer.after(SAFE_OPEN_MS + 50, (cx) => cx.notify());
       }
       this.seen[a.address] = { status: a.status, who: this.who[a.address], name: String(this.who[a.address] ?? a.space_name ?? "").toUpperCase(), title: a.title || a.tab_name || a.space_name || "" };
     }
@@ -356,7 +359,7 @@ export default class Office extends View {
     const slot = A.SLOT * P;
     const row = [
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
-      ["bench", A.w("chair-side-sky") + A.w("desk-wood-xl") - 3, 16, 1],
+      ["bench", A.w("chair-side-sky") + A.w("desk-wood-xl") - 3, 16, 1], ["safe", 26 * S, 12, 3],
       ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
       ["couch", A.w("couch-lavender"), 4], ["armchair", A.w("armchair"), 6, 2], ["lamp", A.w("floorlamp"), 6, 3],
       ["tree", A.w("cattree"), 8, 3], ["plantR", A.w("monstera"), 0],
@@ -661,6 +664,7 @@ export default class Office extends View {
       A.still("couch-lavender", at.couch, f),
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),
       ...(at.bench == null ? [] : this.bench(g)),
+      ...(at.safe == null ? [] : this.safe(g, Date.now() < (this.safeOpen ?? 0))),
       ...(at.lamp == null ? [] : [A.still("floorlamp", at.lamp, f)]),
       ...(at.tree == null ? [] : [A.still("cattree", at.tree, f), A.still("t-catbowl", at.tree - 6 * S, f + 5 * S), A.still("t-yarn", at.tree + 30 * S, f + 6 * S)]),
       A.still("monstera", at.plantR, f),
@@ -793,6 +797,44 @@ export default class Office extends View {
       div().absolute().left(x - 6 * S).top(0).w(12 * S).h(4 * S).rounded_b(4 * S).bg("#ff3b4e").border_1().border_color("#1a1216")
         .loop("opacity", { from: 0.5, to: 1, period: 550 }),
     ];
+  }
+
+  // The crew's safe, against the wall: heavy steel, a dial and a handle. Each job done, its
+  // door swings open for a moment on the gold inside.
+  safe(g, open) {
+    const S = g.S, f = g.floorY, x = g.at.safe;
+    const w = 26 * S, h = 30 * S, top = f - h;
+    const els = [
+      shade(x + w / 2, f - S, w + 6 * S, 6 * S),
+      div().absolute().left(x + 2 * S).top(f - 2 * S).w(4 * S).h(2 * S).bg("#15161c"),
+      div().absolute().left(x + w - 6 * S).top(f - 2 * S).w(4 * S).h(2 * S).bg("#15161c"),
+      div().absolute().left(x).top(top).w(w).h(h - 2 * S).rounded(2 * S).bg("#3a3d48").border_2().border_color("#15161c"),
+      div().absolute().left(x + S).top(top + S).w(w - 2 * S).h(S).bg("#5a5f70"),
+    ];
+    const dx = x + 3 * S, dy = top + 3 * S, dw = w - 6 * S, dh = h - 8 * S;
+    if (open) {
+      els.push(
+        div().absolute().left(dx).top(dy).w(dw).h(dh).bg("#120e0c").border_1().border_color("#0a0709"),
+        div().absolute().left(dx + 2 * S).top(dy + dh - 7 * S).w(dw - 4 * S).h(3 * S).bg("#e0a820").border_1().border_color("#6a4a0c"),
+        div().absolute().left(dx + 4 * S).top(dy + dh - 11 * S).w(dw - 8 * S).h(3 * S).bg("#f0c040").border_1().border_color("#6a4a0c"),
+        div().absolute().left(dx).top(dy).w(dw).h(dh).bg("#ffd060").opacity(0.18).loop("opacity", { from: 0.1, to: 0.3, period: 500 }),
+        // the door, swung out towards the room
+        div().absolute().left(dx - 5 * S).top(dy - S).w(5 * S).h(dh + 2 * S).bg("#4a4e5c").border_1().border_color("#15161c"),
+        div().absolute().left(dx - 4 * S).top(dy + dh / 2 - 2 * S).w(2 * S).h(4 * S).rounded(S).bg("#c9ccd4"),
+      );
+    } else {
+      const cx0 = dx + dw / 2, cy0 = dy + dh / 2;
+      els.push(
+        div().absolute().left(dx).top(dy).w(dw).h(dh).rounded(S).bg("#4a4e5c").border_1().border_color("#15161c"),
+        div().absolute().left(dx - S).top(dy + 3 * S).w(2 * S).h(3 * S).bg("#22242c"),
+        div().absolute().left(dx - S).top(dy + dh - 6 * S).w(2 * S).h(3 * S).bg("#22242c"),
+        div().absolute().left(cx0 - 5 * S).top(cy0 - 5 * S).size(10 * S).rounded_full().bg("#c9ccd4").border_1().border_color("#15161c"),
+        div().absolute().left(cx0 - 3 * S).top(cy0 - 3 * S).size(6 * S).rounded_full().bg("#8a8f9c"),
+        div().absolute().left(cx0 - S / 2).top(cy0 - 5 * S).w(S).h(3 * S).bg("#d01e2c"),
+        div().absolute().left(dx + dw - 4 * S).top(cy0 - 4 * S).w(2 * S).h(8 * S).rounded(S).bg("#c9ccd4").border_1().border_color("#15161c"),
+      );
+    }
+    return els;
   }
 
   // Steam curling up from something hot: a few soft puffs rising and fading, out of step.
