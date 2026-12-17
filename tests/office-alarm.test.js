@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alarmedOf, cardSignal, beaconFor, troubleOf, ALARM_AFTER } from "../mods/phantom-office/lib/alarm.js";
+import { alarmedOf, cardSignal, troubleOf, ALARM_AFTER } from "../mods/phantom-office/lib/alarm.js";
 
 const now = 10 * ALARM_AFTER;
 
@@ -30,19 +30,11 @@ test("what the calling card flashes", () => {
   for (const c of cases) assert.equal(cardSignal(c.agents), c.expected, c.name);
 });
 
-test("the one beacon hangs over the agent selected on the left, else the first in trouble", () => {
-  const here = [{ address: "t1" }, { address: "t2" }, { address: "t3" }];
-  const cases = [
-    { name: "nobody in trouble: no beacon", trouble: [], focused: "t2", expected: null },
-    { name: "the selected agent gets it", trouble: [{ address: "t1" }], focused: "t2", expected: "t2" },
-    { name: "selecting another moves it", trouble: [{ address: "t1" }], focused: "t3", expected: "t3" },
-    { name: "nothing selected: the first in trouble", trouble: [{ address: "t1" }, { address: "t3" }], focused: null, expected: "t1" },
-    { name: "selected agent not in the office: the first in trouble", trouble: [{ address: "t3" }], focused: "t9", expected: "t3" },
-  ];
-  for (const c of cases) assert.equal(beaconFor(here, c.trouble, c.focused), c.expected, c.name);
-});
-
-test("someone cornered comes before someone asking, for the beacon with nothing selected", () => {
-  const fixture = { here: [{ address: "t1" }, { address: "t2" }], cornered: [{ address: "t2" }], asking: [{ address: "t1" }], expected: "t2" };
-  assert.equal(beaconFor(fixture.here, troubleOf(fixture.cornered, fixture.asking), null), fixture.expected);
+test("every agent in trouble gets a beacon, cornered first, each once", () => {
+  const fixture = {
+    cornered: [{ address: "t2" }, { address: "t5" }],
+    asking: [{ address: "t1" }, { address: "t5" }],
+    expected: ["t2", "t5", "t1"],
+  };
+  assert.deepEqual(troubleOf(fixture.cornered, fixture.asking).map((a) => a.address), fixture.expected);
 });

@@ -1,8 +1,8 @@
 // The office: every agent is a coworker with a desk of their own. Working: typing.
 // Idle (laying low): they move between the bar, the water cooler, a nap on the couch and
 // playing with the cat, a few minutes at each.
-// Blocked: hand up at their desk (five minutes and the fire alarm goes; a question sets it off
-// at once). Done: cheering in confetti until you look. New agents come in the door; closed
+// Blocked or asking: hand up at their desk under a beacon, and a violet spotlight on the one
+// you are on. Done: cheering in confetti until you look. New agents come in the door; closed
 // ones leave with a box.
 // Sub-agents sit by their parent's desk as interns and graduate when they finish.
 // Three finishes in five minutes and pizza arrives. A cat lives here. Lights go down after
@@ -19,7 +19,7 @@ import { allOutLayer } from "./allout.js";
 import { boardPlate } from "./board.js";
 import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
-import { alarmedOf, cardSignal, beaconFor, troubleOf } from "./lib/alarm.js";
+import { alarmedOf, cardSignal, troubleOf } from "./lib/alarm.js";
 import { stolen, plateDots } from "./lib/targets.js";
 import { withPending, boardKey } from "./pending.js";
 import { addLoot, lootToday, lootPile } from "./lib/loot.js";
@@ -990,13 +990,14 @@ export default class Office extends View {
     ];
   }
 
-  // While anyone is waiting on an answer from you: one violet spotlight from the ceiling, always
-  // on the same agent as the alarm light (lightOn), so the two never part.
+  // While anyone is in trouble (a question, or blocked): one violet spotlight from the ceiling,
+  // only on the agent you are on (click another on the left and it moves); none when you are
+  // on none of the office's agents.
   spotlights(H, g, here, alarmed, cornered) {
     const S = g.S;
-    if (!here.some((a) => this.asking?.has(a.address))) return [];
-    const a = this.lightOn(here, alarmed, cornered);
-    const at = a && this.at[a.address];
+    if (!troubleOf(cornered, alarmed).length) return [];
+    const on = this.onAgentNow(here);
+    const at = on && this.at[on];
     if (!at) return [];
     const top = 0, foot = at.y, wTop = 10 * S, wBot = 44 * S;
     return [
@@ -1004,13 +1005,6 @@ export default class Office extends View {
         Background.linear_gradient(180, "#b07cff10", "#b07cff55")).loop("opacity", { from: 0.75, to: 1, period: 1800, easing: "ease-in-out" }),
       div().absolute().left(at.x - wBot / 2).top(foot - 4 * S).w(wBot).h(8 * S).rounded_full().bg("#b07cff").opacity(0.3),
     ];
-  }
-
-  // Who the alarm light (and the violet spotlight) is on: the agent you are on, else the first in
-  // trouble, cornered before a question (lib/alarm.js troubleOf, beaconFor). undefined: nobody.
-  lightOn(here, alarmed, cornered) {
-    const trouble = troubleOf(cornered, alarmed);
-    return here.find((a) => a.address === beaconFor(here, trouble, this.onAgentNow(here)));
   }
 
   // The agent you are on: herdr's focused terminal (as phantom-status reads it); click into the
@@ -1022,33 +1016,16 @@ export default class Office extends View {
     return here.some((a) => a.address === this.onAgent) ? this.onAgent : null;
   }
 
-  // One alarm, one light, while anyone is in trouble: over the agent selected on the left (click
-  // another and it moves), else over the first in trouble (lib/alarm.js beaconFor). The full
-  // alarm once anyone is alarmed (a question, or a prompt left too long), else the beacon.
+  // The alarm: a beacon over every agent asking a question or blocked, and the room washed red.
   alarmLight(W, H, g, here, alarmed, cornered) {
-    const target = this.lightOn(here, alarmed, cornered);
-    if (!target) return [];
-    return alarmed.length ? D.alarm(W, H, [this.overHead(target, g)]) : this.beacon(W, H, g, target);
+    const trouble = troubleOf(cornered, alarmed);
+    return trouble.length ? D.alarm(W, H, [...new Set(trouble.map((a) => this.overHead(a, g)))]) : [];
   }
 
   // Where a beacon hangs for agent `a`: right over them (an end seat sits outside the table,
   // so not over the table spot), or over their seat while they are still on their way.
   overHead(a, g) {
     return Math.round(this.at[a.address]?.x ?? g.seatOf(this.desk[a.address] ?? 0).x);
-  }
-
-  // While someone is cornered (blocked on a permission): a red beacon on the ceiling over
-  // them, its beam sweeping the room. After a while it becomes the full alarm.
-  beacon(W, H, g, a) {
-    const S = g.S;
-    const x = this.overHead(a, g);
-    return [
-      div().absolute().left(0).top(0).w(W).h(H).bg("#ff2a2a").loop("opacity", { from: 0, to: 0.05, period: 1100, easing: "ease-in-out" }),
-      div().absolute().top(-H * 0.2).w(Math.min(260, W / 3)).h(H * 1.4).rounded_full().bg("#ff3a3a").opacity(0.1)
-        .loop("left", { from: -Math.min(260, W / 3), to: W, period: 2400, easing: "ease-in-out" }),
-      div().absolute().left(x - 6 * S).top(0).w(12 * S).h(4 * S).rounded_b(4 * S).bg("#ff3b4e").border_1().border_color("#1a1216")
-        .loop("opacity", { from: 0.5, to: 1, period: 550 }),
-    ];
   }
 
   // The back wall by the door: the gear locker and the safe, where the day's loot is kept:
