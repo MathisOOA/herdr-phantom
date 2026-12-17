@@ -48,6 +48,7 @@ const HANGING = ["hang-ivy", "hang-pink"];
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
 const COURIER = "courier";
 const SAFE_OPEN_MS = 2600;
+const WALL_SHIFT = 72; // sprite px the floor (table, counter, couch) sits right of the wall above it
 const GEAR_SCALE = 1.25; // the gear locker, a little larger than the sprites round it
 const CHAT_TURN = 4400; // ms for one back-and-forth at the cooler
 const HIGH_FIVE_MS = 3200;
@@ -287,7 +288,7 @@ export default class Office extends View {
     const d = this.now;
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const { tones, total } = plateDots(list, today);
-    const rect = plateRect({ zoneX: g.zoneX, W, dots: tones.length });
+    const rect = plateRect({ zoneX: g.wallZoneX, W, dots: tones.length });
     return rect && { rect, tones, total, titles: list.map((t) => t.title) };
   }
 
@@ -364,9 +365,9 @@ export default class Office extends View {
     const slot = A.SLOT * P;
     const row = [
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
-      ["treasure", 30 * S, 10, 2],
+      ["treasure", 30 * S, 10 + WALL_SHIFT, 2],
       ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
-      ["couch", A.w("couch-lavender"), 4], ["armchair", A.w("armchair"), 6, 2], ["lamp", A.w("floorlamp"), 6, 3],
+      ["couch", A.w("couch-lavender"), 4], ["lamp", A.w("floorlamp"), 6, 3],
       ["tree", A.w("cattree"), 8, 3], ["plantR", A.w("monstera"), 0],
     ].map(([key, w, gap, drop = 0]) => ({ key, w, gap: gap * S, drop }));
     const total = () => row.reduce((n, p) => n + p.w + p.gap, 0);
@@ -393,6 +394,8 @@ export default class Office extends View {
     const wallBase = wallBottom + 2 * P; // where things against the back wall stand
     return {
       P, S, floorY, wallBottom, wallBase, slot, x0, deskPos, seatOf, tableSpot, table, at,
+      // the floor sits WALL_SHIFT right of the wall: the wall's pieces hang from wallZoneX
+      wallShift: at.treasure == null ? 0 : WALL_SHIFT * S, wallZoneX: at.counter - (at.treasure == null ? 0 : WALL_SHIFT * S),
       zoneX: at.counter, coolerX: at.cooler, couchX: at.couch, doorX: at.door, start: at.door, end: x,
       door: { x: at.door + A.w("door") / 2, y: wallBase + 2 * S }, need,
     };
@@ -564,7 +567,8 @@ export default class Office extends View {
   }
 
   room(W, H, g, s, list, all, now, when) {
-    const { P, S, wallBottom, zoneX } = g;
+    const { P, S, wallBottom } = g;
+    const zoneX = g.wallZoneX;
     const rail = wallBottom - 9 * P;
     // The hideout: an attic over a back-alley café, done up in the crew's colours to match
     // the calling card: near-black striped wallpaper, newspaper clippings about the crew pinned
@@ -606,7 +610,7 @@ export default class Office extends View {
     const clockX = zoneX - A.w("clock-cat") - 16;
     const plate = this.boardInfo;
     // The calling card hangs in the middle, right over the heist table.
-    const cardX = Math.round(g.table.x + g.table.w / 2 - 62);
+    const cardX = Math.round(g.table.x + g.table.w / 2 - g.wallShift - 62);
     els.push(D.callingCard(cardX, 12, winH, blockedNow));
     const busy = [[cardX - 16, cardX + 146], [g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
