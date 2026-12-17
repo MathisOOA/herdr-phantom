@@ -624,7 +624,7 @@ export default class Office extends View {
         ...this.coffeeTable(g, pizzaHere),
         ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
         ...this.vignette(W, H),
-        ...this.spotlights(H, g, here),
+        ...this.spotlights(H, g, here, alarmed, cornered),
         ...this.highFives(g, here, place, now),
         ...this.alarmLight(W, H, g, here, alarmed, cornered),
         ...this.gatherBubble(),
@@ -990,12 +990,12 @@ export default class Office extends View {
     ];
   }
 
-  // While anyone is waiting on an answer from you: one violet spotlight from the ceiling, on the
-  // agent you are on (it moves with the alarm light when you click another), else on the asker.
-  spotlights(H, g, here) {
+  // While anyone is waiting on an answer from you: one violet spotlight from the ceiling, always
+  // on the same agent as the alarm light (lightOn), so the two never part.
+  spotlights(H, g, here, alarmed, cornered) {
     const S = g.S;
-    const askers = here.filter((a) => this.asking?.has(a.address));
-    const a = here.find((k) => k.address === beaconFor(here, askers, this.onAgentNow(here)));
+    if (!here.some((a) => this.asking?.has(a.address))) return [];
+    const a = this.lightOn(here, alarmed, cornered);
     const at = a && this.at[a.address];
     if (!at) return [];
     const top = 0, foot = at.y, wTop = 10 * S, wBot = 44 * S;
@@ -1004,6 +1004,13 @@ export default class Office extends View {
         Background.linear_gradient(180, "#b07cff10", "#b07cff55")).loop("opacity", { from: 0.75, to: 1, period: 1800, easing: "ease-in-out" }),
       div().absolute().left(at.x - wBot / 2).top(foot - 4 * S).w(wBot).h(8 * S).rounded_full().bg("#b07cff").opacity(0.3),
     ];
+  }
+
+  // Who the alarm light (and the violet spotlight) is on: the agent you are on, else the first in
+  // trouble, cornered before a question (lib/alarm.js troubleOf, beaconFor). undefined: nobody.
+  lightOn(here, alarmed, cornered) {
+    const trouble = troubleOf(cornered, alarmed);
+    return here.find((a) => a.address === beaconFor(here, trouble, this.onAgentNow(here)));
   }
 
   // The agent you are on: herdr's focused terminal (as phantom-status reads it); click into the
@@ -1019,8 +1026,7 @@ export default class Office extends View {
   // another and it moves), else over the first in trouble (lib/alarm.js beaconFor). The full
   // alarm once anyone is alarmed (a question, or a prompt left too long), else the beacon.
   alarmLight(W, H, g, here, alarmed, cornered) {
-    const trouble = troubleOf(cornered, alarmed); // cornered before a question
-    const target = here.find((a) => a.address === beaconFor(here, trouble, this.onAgentNow(here)));
+    const target = this.lightOn(here, alarmed, cornered);
     if (!target) return [];
     return alarmed.length ? D.alarm(W, H, [this.overHead(target, g)]) : this.beacon(W, H, g, target);
   }
