@@ -51,6 +51,10 @@ NUDGE = {("pops", "cheer"): 1}
 # Animations whose brows sit close to the eyes (the head tips back to drink): there the lowest dark
 # run near the eyes is the eye line, and the mask is centred on it.
 EYES_LOWEST = {("jazz", "drink")}
+# Animations where the eyes close and the face stays still: read frame by frame the mask jitters
+# (closed eyes are hard to find, and a waking peek lifts only the hair), so it is placed once,
+# where most frames put it, and stays there.
+LOCKED = {("pops", "nap")}
 HOODS = {"kuma", "mochi", "ribbit"}  # their hood is part of the outfit, so it changes colour too
 
 hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
@@ -151,9 +155,9 @@ def lash_row(px, base, W, H, want, reach=3, lowest=False):
 def ramp_index(l, cuts):
     return sum(l > c for c in cuts)
 
-def dress(small, who, cuts, coat_colors, anim=""):
-    base = hexrgb(SKIN[who]); coat, mask = THIEVES[who]
-    ramp = [hexrgb(h) for h in RAMPS[coat]]; m = hexrgb(MASKS[mask])
+def place(small, who, anim=""):
+    """Where the mask goes in a frame: (top of head, eye rows, face box and cells)."""
+    base = hexrgb(SKIN[who])
     W, H = small.size
     px = small.load()
     # the top of the head: the middle columns only, so raised arms don't count
@@ -166,6 +170,22 @@ def dress(small, who, cuts, coat_colors, anim=""):
     lash = lash_row(px, base, W, H, want, lowest=(who, anim.removesuffix("-l")) in EYES_LOWEST)
     eyes = (lash, lash + EYES[who][1] - EYES[who][0])
     face = face_of(px, W, H, base, lash)
+    return top_of_head, eyes, face
+
+def locked(frames_, who, anim):
+    """One placement for the whole animation: the one most frames agree on."""
+    placed = [place(f, who, anim) for f in frames_]
+    keys = [(p[0], p[1], p[2][:4] if p[2] else None) for p in placed]
+    ref = placed[keys.index(max(set(keys), key=keys.count))]
+    return [ref] * len(placed)
+
+def dress(small, who, cuts, coat_colors, anim="", placed=None):
+    base = hexrgb(SKIN[who]); coat, mask = THIEVES[who]
+    ramp = [hexrgb(h) for h in RAMPS[coat]]; m = hexrgb(MASKS[mask])
+    W, H = small.size
+    px = small.load()
+    top_of_head, eyes, face = placed or place(small, who, anim)
+    chin = top_of_head + CHIN[who]
     cat = who in CATS
     keep_red = coat not in ("crimson", "scarlet")
     rider = who in RIDERS
@@ -316,7 +336,9 @@ def main():
         for name in sorted(os.listdir(src)):
             if not (name.startswith(f"p-{w}.") or name.startswith(f"p-{w}-")): continue
             anim = name.split(".")[0].removeprefix(f"p-{w}").lstrip("-")
-            fr = [(dress(f, w, cuts, colors, anim), d) for f, d in frames(f"{src}/{name}")]
+            raw = frames(f"{src}/{name}")
+            spots = locked([f for f, _ in raw], w, anim) if (w, anim.removesuffix("-l")) in LOCKED else [None] * len(raw)
+            fr = [(dress(f, w, cuts, colors, anim, p), d) for (f, d), p in zip(raw, spots)]
             big = [f.resize((f.width * UP, f.height * UP), Image.NEAREST) for f, _ in fr]
             if name.endswith(".png"):
                 big[0].save(f"{dst}/{name}")
