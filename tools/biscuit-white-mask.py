@@ -8,7 +8,7 @@ from PIL import Image
 
 UP = 4
 HAIR = ["#0d0a10", "#1a1419", "#2b2229", "#443640"]  # dark to light
-MASK = ["#5d5866", "#dcd7cd", "#f6f2ea", "#ffffff"]  # outline-grey, then three whites
+MASK = ["#8e8a99", "#b9b5c2", "#f6f2ea", "#ffffff"]  # edge grey, soft grey, off-white, white
 
 lum = lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
 def hsv(c): return colorsys.rgb_to_hsv(*(v / 255 for v in c[:3]))
@@ -64,6 +64,7 @@ def restyle(small, upstream):
         top = mtop
         for y in range(mtop, mbot + 1):
             shade = MASK[3] if y == mtop else MASK[1] if y == mbot else MASK[2]
+            if y == mbot and mbot - mtop >= 2: shade = MASK[0]  # a darker lower edge, so the mask stands out from the skin
             rgb = tuple(int(shade[k:k + 2], 16) for k in (1, 3, 5)) + (255,)
             for x in range(face[0] - 1, face[2] + 2):
                 if (x, y) in face[4]: px[x, y] = rgb
