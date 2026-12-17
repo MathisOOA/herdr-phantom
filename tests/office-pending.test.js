@@ -23,3 +23,17 @@ test("boardKey", () => {
   ];
   for (const c of cases) assert.equal(boardKey(...c.before) !== boardKey(...c.after), c.changed, c.name);
 });
+
+test("the heist board always shows the status rows, NEED INTEL included, even at 0", async () => {
+  const { readFileSync } = await import("node:fs");
+  const s = readFileSync(new URL("../mods/phantom-office/main.js", import.meta.url), "utf8");
+  const cases = [
+    { label: "ON THE JOB" }, { label: "STOLEN" }, { label: "CORNERED" }, { label: "NEED INTEL" }, { label: "LAYING LOW" },
+  ];
+  for (const c of cases) {
+    const row = s.split("\n").find((l) => l.includes(`"${c.label}"`) && l.trim().startsWith("["));
+    assert.ok(row, c.label);
+    const items = row.trim().replace(/\],?$/, "").split(/,(?![^(]*\))/).length;
+    assert.equal(items, 3, `${c.label} has no show-only-if flag`);
+  }
+});
