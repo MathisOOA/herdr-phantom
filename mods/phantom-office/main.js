@@ -643,10 +643,10 @@ export default class Office extends View {
       if (rest.kept) els.push(third.draw(rest.xs[0]));
       busy.push([doorEnd, cardX - 16]);
     }
-    // Right, from the heist board to the wall's end: the investigation board, then the CCTV.
+    // Right, from the heist board to the wall's end: the investigation board, then a window.
     if (W - 8 - boardEnd > 120) {
       const right = [{ w: 104, draw: (x) => D.corkBoard(x, 12, winH, 7) },
-        { w: 96, draw: (x) => this.cctv(g, x, 14, 96, Math.min(72, winH)) }];
+        { w: 120, draw: (x) => pane(x) }];
       const { xs, kept } = spread(boardEnd, W - 8, right.map((p) => p.w), 6);
       for (let i = 0; i < kept; i++) { const e = right[i].draw(xs[i]); Array.isArray(e) ? els.push(...e) : els.push(e); }
       busy.push([boardEnd, W]);
@@ -679,7 +679,6 @@ export default class Office extends View {
       } else els.push(pane(x));
       const gap = x + 170;
       // Next to the investigation board, the surveillance wall.
-      if (corkHere && x + 116 + 96 < W - 12) { els.push(...this.cctv(g, x + 116, 14, 96, Math.min(72, winH))); k++; x += 228; continue; }
       if (!busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end)
         if (k % 2 === 0) this.clipsAt.push(gap);
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
@@ -1139,38 +1138,6 @@ export default class Office extends View {
     }
     return els;
   }
-  // The surveillance wall: four feeds in a steel frame, one per agent with its tab's name,
-  // scanlines, a rolling bar and a blinking REC; NO SIGNAL where there is nobody.
-  cctv(g, x, y, w, h) {
-    const gapPx = 3;
-    const sw = (w - 3 * gapPx) / 2, sh = (h - 3 * gapPx - 8) / 2;
-    if (sh < 12) return [];
-    const left = x + gapPx, top = y + gapPx + 8;
-    const feeds = this.feeds ?? [];
-    const els = [
-      div().absolute().left(x + w / 2 - 1).top(0).w(2).h(y + 2).bg("#15161c"),
-      div().absolute().left(x).top(y).w(w).h(h).rounded(3).bg("#1a1216").border_2().border_color("#3a3d48").shadow_lg()
-        .child(div().absolute().left(4).top(1).text_size(6).font_bold().text_color("#d01e2c").child("● LIVE")),
-    ];
-    for (let k = 0; k < 4; k++) {
-      const f = feeds[k];
-      const sx = left + (k % 2) * (sw + gapPx), sy = top + Math.floor(k / 2) * (sh + gapPx);
-      const scr = div().absolute().left(sx).top(sy).w(sw).h(sh).rounded(2).bg(f ? "#22322c" : "#2a2a2e").overflow_hidden()
-        .border_1().border_color("#3a3d48");
-      const lines = Array.from({ length: Math.floor(sh / 3) }, (_, i) => div().absolute().left(0).top(i * 3).w_full().h(1).bg("#000000").opacity(0.25));
-      const roll = div().absolute().left(0).w_full().h(4).bg("#ffffff").opacity(0.07).loop("top", { from: -4, to: sh, period: 2600 + k * 400, easing: "linear" });
-      els.push(f
-        ? scr.children(lines).child(roll)
-          .child(div().absolute().right(2).top(2).size(3).rounded_full().bg("#ff3b4e").loop("opacity", { from: 0.2, to: 1, period: 1000 }))
-          .child(div().absolute().left(3).right(6).top(0).bottom(0).flex().items_center().text_size(6).font_bold().whitespace_nowrap().overflow_hidden()
-            .text_color({ blocked: "#ff8a8a", done: "#9af0b0", working: "#cfe8d0" }[f.status] ?? "#9aa89c")
-            .child(/^\d+$/.test(f.name) ? `CAM ${f.name}` : f.name.slice(0, 10)))
-        : scr.children(lines).child(div().size_full().flex().items_center().justify_center().text_size(6).font_bold().text_color("#7a7a80").child("NO SIGNAL")
-          .loop("opacity", { from: 0.4, to: 0.8, period: 300 + k * 90 })));
-    }
-    return els;
-  }
-
   screen(st, screensaver, mx, surf) {
     const S = A.S;
     const [sx, sy, sw, sh] = A.DESK.screen;
