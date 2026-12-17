@@ -8,7 +8,7 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   project, grouped by the board's columns (In progress, To do, Blocked, Review), with filter
   chips, due dates in red when overdue, and a timer button on each card.
 - **The Hideout (top strip, 250 px, resizable 170 to 520):** DustyPolk's Office scene, turned into a thieves'
-  hideout: an attic over a back-alley café, with rafters, dark plaster and bare brick, warm string lights, red
+  hideout: an attic over a back-alley café, with rafters, near-black striped wallpaper and a red-trimmed black wainscot, newspaper clippings about the crew pinned up, warm string lights, red
   curtains and windows onto the city across the alley (lit windows, a flickering neon sign). Every agent is a chibi
   thief in a domino mask, a long coat in their own colour (crimson, black, navy, plum, leather, forest; hoods
   included) and red gloves. Jazz is the crew's cat burglar instead: a fitted scarlet catsuit, a red mask with pointed
