@@ -3,7 +3,7 @@
 import { div, PathBuilder } from "gpui-kit";
 import { run } from "herdr";
 import * as A from "./art.js";
-import { cutout } from "./kit/ui.js";
+import { cutout, DISPLAY_FONT } from "./kit/ui.js";
 
 const TRIM = "#4a2c1c";
 const TRIM_SHADE = "#2a170d";
@@ -141,7 +141,9 @@ export function whiteboard(x, y, rows) {
 
 // The crew's calling card, pinned to the wall over a red card behind it: red
 // corners, and the crew's emblem between two lines of ransom-note letters.
-// While someone is blocked a CAUGHT! stamp flashes across it.
+// While someone is blocked a CAUGHT! stamp flashes across it, and the card turns, in and out,
+// to a big "?" (someone asks you a question: NEED INTEL) or "!" (someone is CORNERED on a
+// permission); `signal` from lib/alarm.js's cardSignal, the question first.
 const CARD_THEME = { accent: "#d01e2c" };
 const CARD_RED = "#d01e2c";
 const CARD_INK = "#121014";
@@ -161,7 +163,23 @@ function domino() {
   return div().relative().w(68).h(34).flex_none().child(A.still("emblem-mask", 0, 34, 2));
 }
 
-export function callingCard(x, y, h, caught) {
+// The card's other face: a big "?" in violet or "!" in red, no scrap behind it, over what it
+// means, both sized to sit inside the card's inner frame whatever the card's height.
+const SIGNALS = { "?": { color: "#b07cff", label: "NEED INTEL" }, "!": { color: "#ff3b4e", label: "CORNERED" } };
+function signalFace(signal, W, ch, small) {
+  const { color, label } = SIGNALS[signal];
+  const labelSize = small ? 8 : 9;
+  const big = Math.max(18, Math.min(48, ch - 30)); // the glyph's line, leaving the label and the frame room
+  return div().absolute().left(0).top(0).size_full().bg(CARD_INK)
+    .children(corner(22, 6, false)).children(corner(22, 6, true))
+    .child(div().absolute().left(3).top(3).w(W - 6).h(ch - 6).border_1().border_color("#f4f1ea55"))
+    .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(1)
+      .child(div().h(big).line_height(1).font_family(DISPLAY_FONT).text_size(big).text_color(color).child(signal))
+      .child(cutout(CARD_THEME, label, labelSize)))
+    .loop("opacity", { from: 0, to: 1, period: 2400 });
+}
+
+export function callingCard(x, y, h, caught, signal = null) {
   const ch = Math.min(h, 100);
   const small = ch < 76;
   const W = 124;
@@ -171,7 +189,8 @@ export function callingCard(x, y, h, caught) {
     .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(0)
       .child(cutout(CARD_THEME, "YOUR BUGS", small ? 9 : 11))
       .child(domino())
-      .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11)));
+      .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11)))
+    .when(Boolean(SIGNALS[signal]), (el) => el.child(signalFace(signal, W, ch, small)));
   return div().absolute().left(x).top(y).w(W + 6).h(ch + 14)
     .child(div().absolute().left(5).top(12).w(W).h(ch).bg("#8e1a28"))
     .child(card)
@@ -253,11 +272,24 @@ export function banner(W, y, text, bg) {
 }
 
 // A spinning red light over the desk, and the whole room washed red in time.
-export function alarm(W, H, x) {
+export function alarm(W, H, xs) {
+  // A rotating beacon hung from the ceiling over each desk that needs you (`xs`): its two beams flash in
+  // turn, so the light seems to sweep round, the lamp pulses, and the room takes a faint red wash.
+  const S = A.S, bw = A.w("alarm-beacon"), apex = 15 * S;
+  const sweep = (from, to) => ({ from, to, period: 900, easing: "ease-in-out" });
   return [
-    div().absolute().left(0).top(0).w(W).h(H).bg("#ff2a2a").loop("opacity", { from: 0, to: 0.13, period: 900 }),
-    div().absolute().left(x - 40).top(0).w(80).h(30).rounded_full().bg("#ff5a5a").loop("opacity", { from: 0, to: 0.35, period: 450 }),
-    A.still("t-siren", x - A.w("t-siren") / 2, A.h("t-siren")).loop("opacity", { from: 0.55, to: 1, period: 450 }),
+    div().absolute().left(0).top(0).w(W).h(H).bg("#ff2a2a").loop("opacity", sweep(0, 0.07)),
+    ...xs.flatMap((x) => beacon(x, S, bw, apex, sweep)),
+  ];
+}
+
+function beacon(x, S, bw, apex, sweep) {
+  return [
+    A.still("alarm-beam-l", x - A.w("alarm-beam-l") + 2 * S, apex + A.h("alarm-beam-l")).loop("opacity", sweep(0.95, 0)),
+    A.still("alarm-beam-r", x - 2 * S, apex + A.h("alarm-beam-r")).loop("opacity", sweep(0, 0.95)),
+    div().absolute().left(x - 16 * S).top(4 * S).w(32 * S).h(24 * S).rounded_full().bg("#ff3a3a").loop("opacity", sweep(0.05, 0.22)),
+    A.still("alarm-beacon", x - bw / 2, A.h("alarm-beacon")),
+    A.still("alarm-beacon-lit", x - bw / 2, A.h("alarm-beacon")).loop("opacity", { from: 0.35, to: 1, period: 450 }),
   ];
 }
 

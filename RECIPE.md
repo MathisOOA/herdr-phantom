@@ -12,7 +12,8 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   curtains and windows onto the city across the alley (lit windows, a flickering neon sign). Every agent is a chibi
   thief in a domino mask, a long coat in their own colour (crimson, black, navy, plum, leather, forest; hoods
   included) and red gloves. Jazz is the crew's cat burglar instead: a fitted scarlet catsuit, the red mask, cat ears dark
-  like the hair with a red rim and a pink inside, black gloves and a curled tail (`CATS` in `tools/thief-sprites.py`). Biscuit is the crew's leader: a white domino mask, near-black hair, a black outfit and red gloves
+  like the hair with a red rim and a pink inside, black gloves, a curled tail (`CATS` in `tools/thief-sprites.py`) and hair to the shoulders
+  (`tools/long-hair-jazz.py`, run on the originals before `thief-sprites.py`). Ribbit keeps her frog-shaped hood, but plain and in a green so dark it reads black, with dark brown hair and the red mask (`FROGS`). Biscuit is the crew's leader: a white domino mask, near-black hair, a black outfit and red gloves
   (`tools/biscuit-white-mask.py`; not the rider look, which was dropped on purpose). The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (black, in a red frame like the calling card: on the
   job, stolen, cornered, laying low), the crew's calling card pinned to the wall over a red card (red pixel corners, the crew's emblem, a red
   pixel-art masquerade mask (`tools/emblem.py`), between ransom-note letters, "YOUR BUGS ARE OURS"; a CAUGHT! stamp
@@ -29,10 +30,14 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   minutes; a blocked agent waves with a "!" bubble (alarm after 5 minutes); a finished one jumps in confetti.
   Sub-agents are tiny animals in neckties, remote agents join on a video-call screen, and a cat roams.
   Full behaviour: github.com/DustyPolk/herdr-office RECIPE.md.
-- **Work area:** the terminal pane with a 2 px red focus ring, and Files/Changes on the right.
+- **Work area:** the terminal pane with a 2 px red focus ring, and Files/Changes/Sessions on the right.
+- **SESSIONS (the `S` button, bottom right):** Claude Desktop's sidebar in the hideout's colours. Each space is a
+  folder, its agents the sessions in it, with their state on the right (spinner, red cross when blocked, violet ? when
+  asking you a question, green check when done, a blue dot until you look) and a branch mark off the main branch; the
+  helpers they started nest under them. Click to go there; chevrons fold; + on a folder starts a new Claude session.
 - **Status bar (44 px):** chips for agents, model, branch, 5-hour, 7-day and 30-day spend,
   and context use; then Stats, the task timer, and red buttons for voice dictation (`●`), the palette, Files,
-  Changes and opening the task in Asana.
+  Changes, Sessions and opening the task in Asana.
 - **HEIST REPORT (palette: "Phantom: heist report", or the Stats chip):** a tab with your Claude Code spend over 30
   days, the most expensive days, how you work, and a per-model and per-project table.
 

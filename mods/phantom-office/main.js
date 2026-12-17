@@ -1,14 +1,15 @@
 // The office: every agent is a coworker with a desk of their own. Working: typing.
 // Idle (laying low): they move between the bar, the water cooler, a nap on the couch and
 // playing with the cat, a few minutes at each.
-// Blocked: hand up at their desk (five minutes and the fire alarm goes). Done: cheering in
-// confetti until you look. New agents come in the door; closed ones leave with a box.
+// Blocked or asking: hand up at their desk under a beacon, and a violet spotlight on the one
+// you are on. Done: cheering in confetti until you look. New agents come in the door; closed
+// ones leave with a box.
 // Sub-agents sit by their parent's desk as interns and graduate when they finish.
 // Three finishes in five minutes and pizza arrives. A cat lives here. Lights go down after
 // dark, the windows show the real weather, and the office decorates for the season.
 // Hover anyone to see what they're working on; click them to go to their terminal.
-import { View, div, svg, PathBuilder, Background } from "gpui-kit";
-import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings, playSound } from "herdr";
+import { View, div, PathBuilder, Background } from "gpui-kit";
+import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings, playSound, focused } from "herdr";
 import * as A from "./art.js";
 import * as D from "./decor.js";
 import { fitScale, logicalSize } from "./fit.js";
@@ -18,6 +19,7 @@ import { allOutLayer } from "./allout.js";
 import { boardPlate } from "./board.js";
 import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
+import { alarmedOf, cardSignal, troubleOf } from "./lib/alarm.js";
 import { stolen, plateDots } from "./lib/targets.js";
 import { withPending, boardKey } from "./pending.js";
 import { addLoot, lootToday, lootPile } from "./lib/loot.js";
@@ -30,12 +32,12 @@ import { separate, clearOf } from "./lib/crowd.js";
 const WEATHER = false;
 const WALK_SPEED = 0.16; // px per ms
 const CAT_SPEED = 0.12;
-const ALARM_AFTER = 5 * 60 * 1000;
 const SWEAT_AFTER = 30 * 60 * 1000;
 const MUGS_AFTER = 60 * 60 * 1000;
 const PARTY_FINISHES = 3, PARTY_WINDOW = 5 * 60 * 1000, PARTY_LENGTH = 8 * 60 * 1000;
 const GRAD_BOW = 2500;
-const COUCH_SEATS = 2;
+const COUCH_SEATS = 2; // the cat, curled up on it, takes one
+const SOFA_SEAT = 4; // sprite px: how far up the floor line someone sitting on the couch is
 // Spots where people stand on the floor, and how far apart (sprite px) they keep there; the cat
 // keeps as far from anyone, so it never sits in front of them.
 const STANDING = new Set(["cooler", "pizza", "bar", "board", "cat", "safe", "gear"]);
@@ -50,6 +52,7 @@ const CHAT = ["…", "☕", "next target?", "🎭", "showtime", "clean job", "br
 const PIZZA_CHAT = ["🍕", "nom", "pizza!", "🍕", "best day", "nom nom"];
 const BAR_CHAT = ["🍸", "cheers", "one more?", "☕", "on the house", "🥃", "to the crew"];
 const GEAR_CHAT = ["🔧", "hmm…", "grappling hook…", "we need rope", "🧰", "where's my lockpick?"];
+const PHONE_CHAT = ["📱", "lol", "…", "scrolling", "👀", "brb"];
 const CAT_CHAT = ["here kitty", "♥", "who's a good cat", "pspsps", "♥"];
 const CODE = ["#7fd1b9", "#f2b866", "#9aa8ff", "#e88fb0"];
 const CONFETTI = ["#e05252", "#e0b43d", "#58b368", "#3d8be0", "#9b6bdc", "#e05c8c"];
@@ -87,9 +90,6 @@ function shape(x, y, w, h, points, fill) {
 // Boxes, in sprite px: how far above the floor a desk's box reaches, and an intern's box.
 const DESK_TOP = 96;
 const INTERN_W = 30, INTERN_H = 44;
-const STATUS = { working: "#3d8be0", blocked: "#e05252", done: "#58c26b", idle: "#9aa0aa" };
-// The sidebar's space colors (mods/my-spaces), by stored name.
-const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
 // The hideout keeps evening hours: the windows go from dusk to deep night, never noon.
 function sky(hour) {
@@ -429,7 +429,7 @@ export default class Office extends View {
     const roll = Math.random();
     if (this.away.length && roll < 0.3) {
       this.cat = { goal: "sleep", desk: this.away[Math.floor(Math.random() * this.away.length)], since: Date.now() };
-    } else if (roll < 0.45 && !this.napping) {
+    } else if (roll < 0.45 && (this.napping ?? 0) < COUCH_SEATS) {
       // curled up on the end of the couch
       this.cat = { goal: "couch", desk: null, since: Date.now() };
     } else if (roll < 0.6) {
@@ -448,10 +448,12 @@ export default class Office extends View {
 
   render(cx) {
     const { width: W, height: H } = this.size;
-    const list = agents();
+    const all = terminals();
+    // An agent asking a question is waiting on you, whatever herdr says it is doing: at its desk,
+    // hand up, the alarm ringing (see pending.js), never left at the bar or typing away.
+    const list = withPending(agents(), all).map((a) => (a.status === "pending" ? { ...a, status: "blocked" } : a));
     // Agents on other machines are working from home: they're on the video call, not in a chair.
     const here = list.filter((a) => !remote(a.address));
-    const all = terminals();
     const now = Date.now();
     setAgentOrder(list.map((a) => a.address));
 
@@ -474,9 +476,10 @@ export default class Office extends View {
     const branches = {};
     for (const p of panes()) branches[p.pane] = p.branch;
 
-    // The pizza: the courier walks in, leaves it on the counter, and walks out.
+    // The pizza: the courier walks in, leaves it on the coffee table, and walks out.
     const party = this.party;
-    const counter = { x: g.zoneX - 10 * S, y: g.floorY };
+    const table = this.coffeeSpot(g);
+    const counter = { x: table.x - 12 * S, y: g.floorY };
     const courierTrip = party ? Math.max(400, Math.hypot(counter.x - g.door.x, counter.y - g.door.y) / WALK_SPEED) : 0;
     const pizzaHere = party && now >= party.start + courierTrip;
 
@@ -484,17 +487,21 @@ export default class Office extends View {
     // the cat, a few minutes at each (lib/idle.js); when the pizza's in, all go to the pizza.
     const idle = here.filter((a) => a.status === "idle").sort((a, b) => this.idleSince[a.address] - this.idleSince[b.address]);
     const plan = pizzaHere ? {} : idlePlan(idle.map((a) => ({ address: a.address, since: this.idleSince[a.address] })), now,
-      { couchSeats: COUCH_SEATS, cat: true });
+      { couchSeats: this.cat.goal === "couch" ? COUCH_SEATS - 1 : COUCH_SEATS, cat: true }); // the cat takes a seat
     const free = (a) => !this.gather?.addrs.includes(a.address);
-    const nappers = idle.filter((a) => plan[a.address] === "couch");
+    const nappers = idle.filter((a) => plan[a.address] === "couch" || plan[a.address] === "sofa");
     const barflies = idle.filter((a) => plan[a.address] === "bar" && free(a));
     const player = idle.find((a) => plan[a.address] === "cat" && free(a));
     const chatters = idle.filter((a) => (pizzaHere || plan[a.address] === "cooler") && free(a));
     this.turn = {};
     this.idleNow = [...chatters, ...barflies].map((a) => a.address); // the board draws the awake, never the couch sleepers
     const place = {};
-    nappers.forEach((a, k) => { place[a.address] = { spot: "couch", x: g.couchX + (17 + k * 26) * S, y: g.floorY - 8 * S, face: 1 }; });
-    const hub = pizzaHere ? { left: g.zoneX - 12 * S, right: g.zoneX + A.w("bar-counter") * BAR_SCALE + 12 * S }
+    // On the couch, from its left end (the cat curls up at the right end): a nap, or sitting up awake.
+    nappers.forEach((a, k) => {
+      const nap = plan[a.address] === "couch";
+      place[a.address] = { spot: nap ? "couch" : "sofa", x: g.couchX + (17 + k * 26) * S, y: g.floorY - (nap ? 8 : SOFA_SEAT) * S, face: 1 };
+    });
+    const hub = pizzaHere ? { left: table.x - 12 * S, right: table.x + A.w("coffee-table") + 12 * S }
       : { left: g.coolerX - 13 * S, right: g.coolerX + A.w("cooler") + 13 * S };
     chatters.forEach((a, k) => {
       const left = k % 2 === 0;
@@ -553,7 +560,7 @@ export default class Office extends View {
     this.peopleX = Object.values(place).map((p) => p.x);
     this.away = here.filter((a) => place[a.address].spot !== "desk").map((a) => this.desk[a.address]);
     this.napping = nappers.length;
-    if (this.cat.goal === "couch" && nappers.length) this.wanderCat(true);
+    if (this.cat.goal === "couch" && nappers.length >= COUCH_SEATS) this.wanderCat(true);
     if (this.cat.goal === "sleep" && !this.away.includes(this.cat.desk)) this.wanderCat();
 
     const hour = this.now.getHours();
@@ -561,7 +568,7 @@ export default class Office extends View {
     const when = season(this.now);
     // Blocked on a question (pending) is told apart from blocked on a permission.
     this.asking = new Set(withPending(here, all).filter((a) => a.status === "pending").map((a) => a.address));
-    const alarmed = here.filter((a) => a.status === "blocked" && !this.asking.has(a.address) && now - (this.blockedSince[a.address] ?? now) > ALARM_AFTER);
+    const alarmed = alarmedOf(here, this.asking, this.blockedSince, now); // a question rings it at once
     const cornered = here.filter((a) => a.status === "blocked" && !this.asking.has(a.address));
     const people = here.map((a) => {
       const p = place[a.address];
@@ -611,12 +618,12 @@ export default class Office extends View {
         ...this.leavers(g, now),
         ...(party ? [this.courier(party, counter, courierTrip, g, now, cx)] : []),
         this.kitty(g, cx),
+        ...this.coffeeTable(g, pizzaHere),
         ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
         ...this.vignette(W, H),
-        ...this.spotlights(H, g, here),
+        ...this.spotlights(H, g, here, alarmed, cornered),
         ...this.highFives(g, here, place, now),
-        ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address]))
-          : cornered.length ? this.beacon(W, H, g, cornered[0]) : []),
+        ...this.alarmLight(W, H, g, here, alarmed, cornered),
         ...this.gatherBubble(),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
         ...(list.length ? [] : [this.sign(W, g)]),
@@ -672,7 +679,7 @@ export default class Office extends View {
     const cardX = Math.round(g.table.x + g.table.w / 2 - 62);
     // The cat clock: midway between the calling card and the heist board.
     const clockX = Math.round((cardX + 124 + zoneX) / 2 - A.w("clock-cat-red") / 2);
-    els.push(D.callingCard(cardX, 12, winH, blockedNow));
+    els.push(D.callingCard(cardX, 12, winH, blockedNow, cardSignal(withPending(list, all)))); // "?" a question, "!" cornered
     const busy = [[cardX - 16, cardX + 146], [g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
@@ -704,12 +711,14 @@ export default class Office extends View {
       if (rest.kept) els.push(third.draw(rest.xs[0]));
       busy.push([doorEnd, cardX - 16]);
     }
-    // Right, from the heist board to the wall's end: the investigation board, then a window.
+    // Right of the heist board: the investigation board, centred over the couch and its neon
+    // mask (never onto the heist board), then a window in what's left, if it fits.
     if (W - 8 - boardEnd > 120) {
-      const right = [{ w: 104, draw: (x) => D.corkBoard(x, 12, winH, 7) },
-        { w: 120, draw: (x) => pane(x) }];
-      const { xs, kept } = spread(boardEnd, W - 8, right.map((p) => p.w), 6);
-      for (let i = 0; i < kept; i++) { const e = right[i].draw(xs[i]); Array.isArray(e) ? els.push(...e) : els.push(e); }
+      const couchMid = g.couchX + A.w("couch-lavender") / 2;
+      const corkX = Math.round(Math.min(W - 8 - 104, Math.max(boardEnd + 6, couchMid - 52)));
+      els.push(D.corkBoard(corkX, 12, winH, 7));
+      const rest = spread(corkX + 104, W - 8, [120], 6);
+      if (rest.kept) els.push(pane(rest.xs[0]));
       busy.push([boardEnd, W]);
       cork = true;
     }
@@ -775,6 +784,22 @@ export default class Office extends View {
   }
 
   // The kitchen and the couch corner, the plants, and whatever the season brought.
+  // The coffee table, on the rug in front of the couch: where the pizza goes, and the crew
+  // gathers round it. Drawn in front of whoever's on the couch.
+  coffeeSpot(g) {
+    const S = g.S;
+    return { x: Math.round(g.couchX + A.w("couch-lavender") / 2 - A.w("coffee-table") / 2), y: g.floorY + 12 * S };
+  }
+
+  coffeeTable(g, pizzaHere) {
+    const S = g.S, { x, y } = this.coffeeSpot(g), w = A.w("coffee-table");
+    return [
+      shade(x + w / 2, y - S, w + 4 * S, 6 * S, 0.35),
+      A.still(pizzaHere ? "coffee-table" : "coffee-table-set", x, y),
+      ...(pizzaHere ? [A.still("pizza-open", x + w / 2 - A.w("pizza-open") * 0.8 / 2, y - 11 * S, S * 0.8)] : []),
+    ];
+  }
+
   lounge(g, pizzaHere, when) {
     const { S, at } = g;
     const f = g.floorY;
@@ -789,7 +814,6 @@ export default class Office extends View {
       A.still("bar-counter", at.counter, f, S * BAR_SCALE),
       ...this.steam(at.counter + 9 * S * BAR_SCALE, f - 36 * S * BAR_SCALE, S, 7),
       ...this.bar(g),
-      ...(pizzaHere ? [A.still("pizza-open", at.counter + 18 * S * BAR_SCALE, f - 24 * S * BAR_SCALE)] : []),
       A.still("cooler", at.cooler, f),
       A.still("couch-lavender", at.couch, f),
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),
@@ -963,33 +987,42 @@ export default class Office extends View {
     ];
   }
 
-  // A violet spotlight from the ceiling on whoever is waiting on an answer from you.
-  spotlights(H, g, here) {
-    const S = g.S, els = [];
-    for (const a of here) {
-      if (!this.asking?.has(a.address)) continue;
-      const at = this.at[a.address];
-      if (!at) continue;
-      const top = 0, foot = at.y, wTop = 10 * S, wBot = 44 * S;
-      els.push(shape(at.x - wBot / 2, top, wBot, foot - top, [[0.5 - wTop / wBot / 2, 0], [0.5 + wTop / wBot / 2, 0], [1, 1], [0, 1]],
-        Background.linear_gradient(180, "#b07cff10", "#b07cff55")).loop("opacity", { from: 0.75, to: 1, period: 1800, easing: "ease-in-out" }));
-      els.push(div().absolute().left(at.x - wBot / 2).top(foot - 4 * S).w(wBot).h(8 * S).rounded_full().bg("#b07cff").opacity(0.3));
-    }
-    return els;
+  // While anyone is in trouble (a question, or blocked): one violet spotlight from the ceiling,
+  // only on the agent you are on (click another on the left and it moves); none when you are
+  // on none of the office's agents.
+  spotlights(H, g, here, alarmed, cornered) {
+    const S = g.S;
+    if (!troubleOf(cornered, alarmed).length) return [];
+    const on = this.onAgentNow(here);
+    const at = on && this.at[on];
+    if (!at) return [];
+    const top = 0, foot = at.y, wTop = 10 * S, wBot = 44 * S;
+    return [
+      shape(at.x - wBot / 2, top, wBot, foot - top, [[0.5 - wTop / wBot / 2, 0], [0.5 + wTop / wBot / 2, 0], [1, 1], [0, 1]],
+        Background.linear_gradient(180, "#b07cff10", "#b07cff55")).loop("opacity", { from: 0.75, to: 1, period: 1800, easing: "ease-in-out" }),
+      div().absolute().left(at.x - wBot / 2).top(foot - 4 * S).w(wBot).h(8 * S).rounded_full().bg("#b07cff").opacity(0.3),
+    ];
   }
 
-  // While someone is cornered (blocked on a permission): a red beacon on the ceiling over
-  // them, its beam sweeping the room. After a while it becomes the full alarm.
-  beacon(W, H, g, a) {
-    const S = g.S;
-    const x = g.tableSpot(this.desk[a.address] ?? 0);
-    return [
-      div().absolute().left(0).top(0).w(W).h(H).bg("#ff2a2a").loop("opacity", { from: 0, to: 0.05, period: 1100, easing: "ease-in-out" }),
-      div().absolute().top(-H * 0.2).w(Math.min(260, W / 3)).h(H * 1.4).rounded_full().bg("#ff3a3a").opacity(0.1)
-        .loop("left", { from: -Math.min(260, W / 3), to: W, period: 2400, easing: "ease-in-out" }),
-      div().absolute().left(x - 6 * S).top(0).w(12 * S).h(4 * S).rounded_b(4 * S).bg("#ff3b4e").border_1().border_color("#1a1216")
-        .loop("opacity", { from: 0.5, to: 1, period: 550 }),
-    ];
+  // The agent you are on: herdr's focused terminal (as phantom-status reads it); click into the
+  // office itself and the last one you were on keeps it. null: none of the office's agents.
+  onAgentNow(here) {
+    const f = focused();
+    const on = f?.agent ?? f?.terminal ?? null;
+    if (on && here.some((a) => a.address === on)) this.onAgent = on;
+    return here.some((a) => a.address === this.onAgent) ? this.onAgent : null;
+  }
+
+  // The alarm: a beacon over every agent asking a question or blocked, and the room washed red.
+  alarmLight(W, H, g, here, alarmed, cornered) {
+    const trouble = troubleOf(cornered, alarmed);
+    return trouble.length ? D.alarm(W, H, [...new Set(trouble.map((a) => this.overHead(a, g)))]) : [];
+  }
+
+  // Where a beacon hangs for agent `a`: right over them (an end seat sits outside the table,
+  // so not over the table spot), or over their seat while they are still on their way.
+  overHead(a, g) {
+    return Math.round(this.at[a.address]?.x ?? g.seatOf(this.desk[a.address] ?? 0).x);
   }
 
   // The back wall by the door: the gear locker and the safe, where the day's loot is kept:
@@ -1079,7 +1112,7 @@ export default class Office extends View {
   }
 
   // What's at seat i: a laptop (seen from behind for the back row, side-on at the ends), a mug,
-  // the branch on a sticky note, the name plate on the floor in front, a bell and confetti when done.
+  // the branch on a sticky note, a bell and confetti when done.
   seatThings(i, g, a, tab, branch) {
     const S = g.S;
     const s = g.seatOf(i);
@@ -1110,9 +1143,6 @@ export default class Office extends View {
       els.push(A.still(mugOf(a), mugX, top + S));
       if (!away && st !== "idle") els.push(...this.steam(mugX + 3 * S, top - 8 * S, S, A.hashOf(a.address)));
       if (branch && s.kind === "behind") els.push(this.sticky(branch, s.x - 12 * S, top + 18 * S));
-      const plate = this.plate(a);
-      const pw = s.kind === "behind" ? 38 * S : 62 * S;
-      els.push(plate.absolute().left(s.x - pw / 2).top(g.floorY + 6).max_w(pw));
       if (st === "done" && !away) {
         const box = div().absolute().left(s.x - 24 * S).top(g.floorY - DESK_TOP * S).w(48 * S).h(DESK_TOP * S + 28);
         els.push(box.children([this.ding(18 * S, (DESK_TOP - 70) * S), ...this.confetti(a.address, DESK_TOP * S)]));
@@ -1196,25 +1226,6 @@ export default class Office extends View {
         .loop("top", { from: floor - 76 * S - (k % 5) * 8, to: floor - 2 * S, period: 1100 + ((r >>> 3) % 900), easing: "linear" })
         .loop("left", { from: x - 4, to: x + 4, period: 500 + ((r >>> 5) % 400) });
     });
-  }
-
-  spaceTile(id) {
-    const icon = (shared("space.icons") ?? {})[id];
-    const c = (shared("space.colors") ?? {})[id] ?? "ansi6";
-    const fill = c.startsWith("#") ? c : MARK[c] ?? "#22a99a";
-    return div().size(12).flex_none().rounded(3).bg(fill).flex().items_center().justify_center().text_size(8).text_color("#ffffff")
-      .when(Boolean(icon?.svg), (el) => el.child(svg(icon.svg).size(8)))
-      .when(Boolean(icon?.text), (el) => el.child(icon.text));
-  }
-
-  plate(a) {
-    const focused = a.focused;
-    return div().max_w((A.SLOT - 8) * A.P).h(16).px(5).gap(4).rounded(2).flex().items_center().border_l_2().border_color("#d01e2c")
-      .bg(focused ? "#d01e2c" : "#121014dd").text_size(10).text_color("#fffaf0")
-      .child(div().size(6).flex_none().rounded_full().bg(STATUS[a.status] ?? STATUS.idle))
-      .child(this.spaceTile(a.space))
-      .when(remote(a.address), (el) => el.child(div().flex_none().text_size(9).text_color("#fffaf0").child("🎧")))
-      .child(div().truncate().child(a.space_name + (a.tab_name ? ` · ${a.tab_name}` : "")));
   }
 
   // One intern in its box: an animal in a necktie, with whatever it's wearing or holding.
@@ -1334,10 +1345,10 @@ export default class Office extends View {
     const side = face < 0 ? "-l" : "";
     const chatting = at.spot === "cooler" || at.spot === "pizza" || at.spot === "board" || at.spot === "bar";
     const playing = at.spot === "cat";
-    const atSafe = at.spot === "safe", atGear = at.spot === "gear";
+    const atSafe = at.spot === "safe", atGear = at.spot === "gear", onSofa = at.spot === "sofa";
     // Behind the table there's no chair to type in: they lean over their laptop, bobbing.
     const behind = kind === "behind" && !walking;
-    const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap" : playing ? "cheer"
+    const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap" : onSofa ? `type${side}` : playing ? "cheer"
       : atSafe ? (this.safePhase === "look" ? "cheer" : "help") : atGear ? "help"
       : st === "done" ? "cheer" : st === "blocked" ? "help" : sits(st) ? (behind ? "lean" : `type${side}`) : "help";
     // Typing is a seated pose: up on the chair's seat, feet dangling.
@@ -1363,6 +1374,7 @@ export default class Office extends View {
     else if (at.spot === "cooler") bubble = this.bubble(top, "#5b4a5e").frames(rotate(CHAT, pal % CHAT.length), CHAT_TURN)
       .loop("opacity", this.turn?.[a.address] ? { from: 1, to: 0, period: CHAT_TURN } : { from: 0, to: 1, period: CHAT_TURN });
     else if (napping) bubble = this.bubble(top, "#8b78d6").frames(["z", "zZ", "zZz", "zZ"], 900);
+    else if (onSofa) bubble = this.bubble(top, "#5b4a5e").frames(rotate(PHONE_CHAT, pal % PHONE_CHAT.length), 2600);
     else if (at.spot === "bar") bubble = this.bubble(top, "#7a2a36").frames(rotate(BAR_CHAT, pal % BAR_CHAT.length), 2600 + (pal % 900));
     else if (playing) bubble = this.bubble(top, "#c0507a").frames(rotate(CAT_CHAT, pal % CAT_CHAT.length), 2200);
     else if (atSafe) bubble = this.safePhase === "look" ? this.bubble(top, "#b8860b").frames(["✨", "nice haul!", "💰"], 2000)
@@ -1381,7 +1393,7 @@ export default class Office extends View {
         cx.notify();
       })
       .children([
-        ...(napping ? [] : [shade((A.BOX_W / 2) * S, A.BOX_H * S - S, 22 * S, 5 * S, 0.32)]),
+        ...(napping || onSofa ? [] : [shade((A.BOX_W / 2) * S, A.BOX_H * S - S, 22 * S, 5 * S, 0.32)]),
         body, ...sweat, ...(bubble ? [bubble] : [])]);
   }
 

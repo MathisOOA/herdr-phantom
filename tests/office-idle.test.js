@@ -48,3 +48,17 @@ test("the safe and the gear locker take one visitor each, and someone gets to th
   }
   assert.ok(seen.has("safe") && seen.has("gear"), [...seen].join(","));
 });
+
+test("sitting and napping share the couch's seats; with the cat on it, one seat is left", () => {
+  const fixture = { idle: crew(12, 0), stints: 40, seats: [2, 1] };
+  for (const couchSeats of fixture.seats) {
+    let sat = false;
+    for (let s = 1; s < fixture.stints; s++) {
+      const plan = Object.values(idlePlan(fixture.idle, s * STINT_MS + 5, { couchSeats }));
+      const onCouch = plan.filter((p) => p === "couch" || p === "sofa").length;
+      assert.ok(onCouch <= couchSeats, `${onCouch} on a couch of ${couchSeats}`);
+      sat ||= plan.includes("sofa");
+    }
+    assert.ok(sat, "somebody sits on the couch, awake");
+  }
+});

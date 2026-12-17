@@ -3,12 +3,14 @@
 const ORDER = ["blocked", "pending", "done", "working", "idle"];
 
 /**
- * Agents blocked on a question rather than a permission become "pending": Claude Code's hooks
- * (~/.claude/hooks/herdr-ask.sh) label the terminal claude.ask=1 while AskUserQuestion is up.
+ * An agent asking a question becomes "pending", whatever herdr says it is doing: Claude Code's hooks
+ * (~/.claude/hooks/herdr-ask.sh) label the terminal claude.ask=1 while AskUserQuestion is up. The
+ * label alone decides: herdr may still show it working, or idle, when the question comes up;
+ * the hooks clear it on the answer, the next prompt and the turn's end.
  */
 export function withPending(agents, terminals) {
   const asking = new Set(terminals.filter((k) => k.labels?.["claude.ask"]).map((k) => k.address));
-  return agents.map((a) => (a.status === "blocked" && asking.has(a.address) ? { ...a, status: "pending" } : a));
+  return agents.map((a) => (asking.has(a.address) ? { ...a, status: "pending" } : a));
 }
 
 export function agentCountLabel(agents) {
