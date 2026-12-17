@@ -8,7 +8,7 @@
 // Three finishes in five minutes and pizza arrives. A cat lives here. Lights go down after
 // dark, the windows show the real weather, and the office decorates for the season.
 // Hover anyone to see what they're working on; click them to go to their terminal.
-import { View, div, svg, PathBuilder, Background } from "gpui-kit";
+import { View, div, PathBuilder, Background } from "gpui-kit";
 import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings, playSound, focused } from "herdr";
 import * as A from "./art.js";
 import * as D from "./decor.js";
@@ -90,9 +90,6 @@ function shape(x, y, w, h, points, fill) {
 // Boxes, in sprite px: how far above the floor a desk's box reaches, and an intern's box.
 const DESK_TOP = 96;
 const INTERN_W = 30, INTERN_H = 44;
-const STATUS = { working: "#3d8be0", blocked: "#e05252", done: "#58c26b", idle: "#9aa0aa" };
-// The sidebar's space colors (mods/my-spaces), by stored name.
-const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
 // The hideout keeps evening hours: the windows go from dusk to deep night, never noon.
 function sky(hour) {
@@ -1115,7 +1112,7 @@ export default class Office extends View {
   }
 
   // What's at seat i: a laptop (seen from behind for the back row, side-on at the ends), a mug,
-  // the branch on a sticky note, the name plate on the floor in front, a bell and confetti when done.
+  // the branch on a sticky note, a bell and confetti when done.
   seatThings(i, g, a, tab, branch) {
     const S = g.S;
     const s = g.seatOf(i);
@@ -1146,9 +1143,6 @@ export default class Office extends View {
       els.push(A.still(mugOf(a), mugX, top + S));
       if (!away && st !== "idle") els.push(...this.steam(mugX + 3 * S, top - 8 * S, S, A.hashOf(a.address)));
       if (branch && s.kind === "behind") els.push(this.sticky(branch, s.x - 12 * S, top + 18 * S));
-      const plate = this.plate(a);
-      const pw = s.kind === "behind" ? 38 * S : 62 * S;
-      els.push(plate.absolute().left(s.x - pw / 2).top(g.floorY + 6).max_w(pw));
       if (st === "done" && !away) {
         const box = div().absolute().left(s.x - 24 * S).top(g.floorY - DESK_TOP * S).w(48 * S).h(DESK_TOP * S + 28);
         els.push(box.children([this.ding(18 * S, (DESK_TOP - 70) * S), ...this.confetti(a.address, DESK_TOP * S)]));
@@ -1232,25 +1226,6 @@ export default class Office extends View {
         .loop("top", { from: floor - 76 * S - (k % 5) * 8, to: floor - 2 * S, period: 1100 + ((r >>> 3) % 900), easing: "linear" })
         .loop("left", { from: x - 4, to: x + 4, period: 500 + ((r >>> 5) % 400) });
     });
-  }
-
-  spaceTile(id) {
-    const icon = (shared("space.icons") ?? {})[id];
-    const c = (shared("space.colors") ?? {})[id] ?? "ansi6";
-    const fill = c.startsWith("#") ? c : MARK[c] ?? "#22a99a";
-    return div().size(12).flex_none().rounded(3).bg(fill).flex().items_center().justify_center().text_size(8).text_color("#ffffff")
-      .when(Boolean(icon?.svg), (el) => el.child(svg(icon.svg).size(8)))
-      .when(Boolean(icon?.text), (el) => el.child(icon.text));
-  }
-
-  plate(a) {
-    const focused = a.focused;
-    return div().max_w((A.SLOT - 8) * A.P).h(16).px(5).gap(4).rounded(2).flex().items_center().border_l_2().border_color("#d01e2c")
-      .bg(focused ? "#d01e2c" : "#121014dd").text_size(10).text_color("#fffaf0")
-      .child(div().size(6).flex_none().rounded_full().bg(STATUS[a.status] ?? STATUS.idle))
-      .child(this.spaceTile(a.space))
-      .when(remote(a.address), (el) => el.child(div().flex_none().text_size(9).text_color("#fffaf0").child("🎧")))
-      .child(div().truncate().child(a.space_name + (a.tab_name ? ` · ${a.tab_name}` : "")));
   }
 
   // One intern in its box: an animal in a necktie, with whatever it's wearing or holding.
