@@ -19,7 +19,7 @@ import { allOutLayer } from "./allout.js";
 import { boardPlate } from "./board.js";
 import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
-import { alarmedOf, cardSignal, beaconFor } from "./lib/alarm.js";
+import { alarmedOf, cardSignal, beaconFor, troubleOf } from "./lib/alarm.js";
 import { stolen, plateDots } from "./lib/targets.js";
 import { withPending, boardKey } from "./pending.js";
 import { addLoot, lootToday, lootPile } from "./lib/loot.js";
@@ -1009,7 +1009,7 @@ export default class Office extends View {
   // another and it moves), else over the first in trouble (lib/alarm.js beaconFor). The full
   // alarm once anyone is alarmed (a question, or a prompt left too long), else the beacon.
   alarmLight(W, H, g, here, alarmed, cornered) {
-    const trouble = [...alarmed, ...cornered.filter((a) => !alarmed.includes(a))];
+    const trouble = troubleOf(cornered, alarmed); // cornered before a question
     // the agent you are on: herdr's focused terminal (as phantom-status reads it); click into
     // the office itself and the last one you were on keeps it
     const f = focused();
