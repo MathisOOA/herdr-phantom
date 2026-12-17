@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentCountLabel, ctxLabel, budgetMeter, elapsed, money, planUsage } from "../mods/phantom-status/lib/chips.js";
+import { agentCountLabel, ctxLabel, budgetMeter, elapsed, money, planUsage, withPending } from "../mods/phantom-status/lib/chips.js";
 
 test("agentCountLabel", () => {
   assert.equal(agentCountLabel([{ status: "idle" }, { status: "working" }, { status: "idle" }]), "1 working · 2 idle");
@@ -56,4 +56,18 @@ test("planUsage", () => {
     { name: "unreadable file", now: 1000, json: "{oops", expected: { text: "—", ratio: null, window: null } },
   ];
   for (const c of cases) assert.deepEqual(planUsage(c.json, c.now), c.expected, c.name);
+});
+
+test("withPending", () => {
+  const cases = [
+    { name: "blocked on a question", agents: [{ address: "t1", status: "blocked" }], terminals: [{ address: "t1", labels: { "claude.ask": "1" } }], expected: ["pending"] },
+    { name: "blocked on a permission", agents: [{ address: "t1", status: "blocked" }], terminals: [{ address: "t1", labels: {} }], expected: ["blocked"] },
+    { name: "a stale label on a working agent", agents: [{ address: "t1", status: "working" }], terminals: [{ address: "t1", labels: { "claude.ask": "1" } }], expected: ["working"] },
+    { name: "no terminal record", agents: [{ address: "t1", status: "blocked" }], terminals: [], expected: ["blocked"] },
+  ];
+  for (const c of cases) assert.deepEqual(withPending(c.agents, c.terminals).map((a) => a.status), c.expected, c.name);
+});
+
+test("agentCountLabel counts pending after blocked", () => {
+  assert.equal(agentCountLabel([{ status: "pending" }, { status: "blocked" }, { status: "idle" }]), "1 blocked · 1 pending · 1 idle");
 });
