@@ -399,8 +399,20 @@ export default class Office extends View {
     if (!g) return false;
     const c = this.cat;
     if (c.goal === "sleep" && this.away.includes(c.desk) && Date.now() - c.since < 60000) return false;
-    if (this.away.length && Math.random() < 0.45) {
+    if (["couch", "perch", "groom"].includes(c.goal) && Date.now() - c.since < 45000) return false;
+    const roll = Math.random();
+    if (this.away.length && roll < 0.3) {
       this.cat = { goal: "sleep", desk: this.away[Math.floor(Math.random() * this.away.length)], since: Date.now() };
+    } else if (roll < 0.45 && !this.napping) {
+      // curled up on the end of the couch
+      this.cat = { goal: "couch", desk: null, since: Date.now() };
+    } else if (roll < 0.6) {
+      // up on the heist table, keeping watch over the plans
+      this.cat = { goal: "perch", desk: null, x: Math.round(g.table.x + g.table.w * (0.3 + Math.random() * 0.4)), since: Date.now() };
+    } else if (roll < 0.75) {
+      // washing, somewhere on the floor
+      const span = g.couchX + A.w("couch-lavender") - g.x0;
+      this.cat = { goal: "groom", desk: null, x: Math.round(g.x0 + Math.random() * span), since: Date.now() };
     } else {
       const span = g.couchX + A.w("couch-lavender") - g.x0;
       this.cat = { goal: "sit", desk: null, x: Math.round(g.x0 + Math.random() * span), since: Date.now() };
@@ -470,6 +482,8 @@ export default class Office extends View {
       place[a.address] ??= { spot: "desk", x: s.x, y: s.y, face: s.face };
     }
     this.away = here.filter((a) => place[a.address].spot !== "desk").map((a) => this.desk[a.address]);
+    this.napping = nappers.length;
+    if (this.cat.goal === "couch" && nappers.length) this.wanderCat();
     if (this.cat.goal === "sleep" && !this.away.includes(this.cat.desk)) this.wanderCat();
 
     const hour = this.now.getHours();
@@ -625,15 +639,13 @@ export default class Office extends View {
     els.push(D.clock(clockX, 16, clock(this.now)));
     const board = withPending(list, all);
     const count = (st) => board.filter((a) => a.status === st).length;
-    const napping = list.filter((a) => this.at[a.address]?.spot === "couch").length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
     els.push(D.whiteboard(zoneX, 14, [
       ["#f0b43c", "ON THE JOB", count("working")],
       ["#7fc28a", "STOLEN", count("done")],
       ["#ff3b4e", "CORNERED", count("blocked")],
       ["#c79bff", "NEED INTEL", count("pending")],
-      ["#9a8e96", "LAYING LOW", count("idle") - napping],
-      ["#8fa8ff", "ASLEEP", napping, napping > 0],
+      ["#9a8e96", "LAYING LOW", count("idle")],
       ["#ff9a5c", "ROOKIES", interns, interns > 0],
       ["#ff3b4e", "PIZZA!!", undefined, Boolean(this.party)],
     ]));
@@ -1259,8 +1271,10 @@ export default class Office extends View {
     const c = this.cat;
     const onDesk = c.goal === "sleep";
     const pos = onDesk ? g.deskPos(c.desk) : null;
-    const x = onDesk ? pos.x + (A.DESK.x + 16) * S : (c.x ?? g.couchX - 20 * S);
-    const y = onDesk ? pos.y - A.surface(c.desk) + 4 * S : g.floorY + 2 * S;
+    const couch = c.goal === "couch", perch = c.goal === "perch", groom = c.goal === "groom";
+    const x = onDesk ? pos.x + (A.DESK.x + 16) * S : couch ? g.couchX + A.w("couch-lavender") - 16 * S
+      : perch ? (c.x ?? g.table.x + g.table.w * 0.4) : (c.x ?? g.couchX - 20 * S);
+    const y = onDesk ? pos.y - A.surface(c.desk) + 4 * S : couch ? g.floorY - 13 * S : perch ? g.table.top + 2 * S : g.floorY + 2 * S;
     const at = this.walk("cat", `${c.goal}-${c.desk}-${c.since}`, x, y, CAT_SPEED, cx);
     const walking = Date.now() < at.until;
     if (walking) at.face = Math.sign(at.x - at.fromX) || 1;
@@ -1268,8 +1282,12 @@ export default class Office extends View {
     return div().id("cat").absolute().left(at.x - (A.CAT_W / 2) * S).top(at.y - A.CAT_H * S).w(A.CAT_W * S).h(A.CAT_H * S)
       .transition("left", { duration: at.dur, easing: "ease-in-out" })
       .transition("top", { duration: at.dur, easing: "ease-in-out" })
-      .child(A.kitty((walking ? "walk" : onDesk ? "sleep" : "sit") + side))
-      .when(onDesk && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 + 12) * S).top(0).text_size(9).font_bold()
+      .child(groom && !walking
+        ? div().absolute().size_full().child(A.kitty("sit" + side)).loop("top", { from: 0, to: S, period: 420, easing: "ease-in-out" })
+        : A.kitty((walking ? "walk" : onDesk || couch ? "sleep" : "sit") + side))
+      .when(groom && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 + (side ? -9 : 7)) * S).top(6 * S).size(2 * S).rounded_full().bg("#ff9ab0")
+        .loop("opacity", { from: 0, to: 1, period: 420 })))
+      .when((onDesk || couch) && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 + 12) * S).top(0).text_size(9).font_bold()
         .text_color("#8b78d6").frames(["z", "zz", "zzz", ""], 800)));
   }
 
