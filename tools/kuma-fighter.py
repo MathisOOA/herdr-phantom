@@ -27,6 +27,7 @@ def bob(o, W, H, top):
     """The hood off: inside an oval round the face its fabric becomes hair, outside it is cut away."""
     base = T.hexrgb(T.SKIN[WHO])
     opaque = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128
+    face_box = T.face_of(o, W, H, base, top + 20)  # the face's own skin, before anything changes (not a hand beside it)
     skin = [x for y in range(top + 15, top + 21) for x in range(W) if opaque(x, y) and T.is_skin(o[x, y][:3], base)]
     cx = (min(skin) + max(skin)) / 2 if skin else W / 2
     # a head's size, not the hood's: the crown lower and the sides closer to the face
@@ -60,6 +61,27 @@ def bob(o, W, H, top):
                 if (x < l or x > r) and opaque(x, y) and not T.is_outline(o[x, y][:3]):
                     # inside the bob's outline the ear is under hair; beyond it, gone
                     o[x, y] = (*HAIR[1], 255) if inside(x, y) else (0, 0, 0, 0)
+    # the bob's sides fall straight from the temples to the jaw on both sides of her face, so the
+    # head has its back and sides, not just a cap of hair over a face
+    mids = range(int(W * 0.35), int(W * 0.65) + 1)
+    crown = next((y for y in range(H) if any(opaque(x, y) for x in mids)), top)
+    sides = []
+    for y in range(crown + 9, min(H, crown + 20)):
+        # the face only, near its own skin's width: a hand raised beside it is not the face
+        fl, fr = (face_box[0], face_box[2]) if face_box else (l, r)
+        face = [x for x in range(max(0, fl - 3), min(W, fr + 4))
+                if opaque(x, y) and not T.is_outline(o[x, y][:3]) and o[x, y][:3] not in HAIR]
+        if face: sides.append((y, min(face), max(face)))
+    if sides:
+        # one hair px past the face's outline, rounded in a px at the jaw; above, the skull's curve
+        xl, xr = min(f for _, f, _ in sides) - 2, max(f for _, _, f in sides) + 2
+        last = min(H, crown + 20) - 1
+        for y in range(crown + 8, last + 1):
+            row = [x for x in range(W) if opaque(x, y)]
+            if not row: continue
+            inset = 1 if y == last else 0
+            for x in range(max(0, xl + inset), row[0]): o[x, y] = (*HAIR[1], 255)
+            for x in range(row[-1] + 1, min(W, xr + 1 - inset)): o[x, y] = (*HAIR[1], 255)
     # the hood's inner rim, a dark line across the head, melts into the hair above the fringe
     hairy = lambda x, y: opaque(x, y) and o[x, y][:3] in HAIR
     rim = [(x, y) for y in range(top + 5, top + 9) for x in range(W)
