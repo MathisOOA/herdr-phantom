@@ -9,6 +9,8 @@ export { SIZE, CAST };
 // The chairs behind the heist table, facing the room (made by tools/mirror-sprites.py).
 SIZE["chair-front-crimson"] = [28, 43];
 SIZE["chair-front-black"] = [28, 43];
+// The calling card's emblem (made by tools/emblem.py).
+SIZE["emblem-mask"] = [34, 17];
 
 // Typing facing left, for the heist table's right end: the same loop flipped, so the point
 // between the feet moves to the other side of the picture.

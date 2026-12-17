@@ -131,7 +131,7 @@ export function whiteboard(x, y, rows) {
 }
 
 // The crew's calling card, stuck to the wall with a dagger over a red card behind it: red
-// corners, a domino mask between two lines of ransom-note letters, and the crew's signature.
+// corners, and the crew's emblem between two lines of ransom-note letters.
 // While someone is blocked a CAUGHT! stamp flashes across it.
 const CARD_THEME = { accent: "#d01e2c" };
 const CARD_RED = "#d01e2c";
@@ -147,18 +147,9 @@ function corner(w, steps, flip) {
   });
 }
 
+// The crew's emblem: a red masquerade mask in pixel art, two screen px per sprite px.
 function domino() {
-  const eye = (left) => div().absolute().left(left).top(5).w(12).h(7).rounded_full().bg(CARD_INK)
-    .child(div().absolute().left(left < 20 ? 7 : 2).top(1).size(2).bg("#f4f1ea"));
-  return div().relative().w(56).h(20).flex_none()
-    .child(div().absolute().left(0).top(12).w(9).h(3).bg(CARD_RED))
-    .child(div().absolute().left(2).top(15).w(5).h(3).bg("#8e1a28"))
-    .child(div().absolute().left(47).top(12).w(9).h(3).bg(CARD_RED))
-    .child(div().absolute().left(49).top(15).w(5).h(3).bg("#8e1a28"))
-    .child(div().absolute().left(5).top(0).w(46).h(18).rounded(9).bg("#000000").p(1)
-      .child(div().size_full().rounded(8).bg(CARD_RED)
-        .child(div().absolute().left(6).top(2).w(14).h(2).rounded(1).bg("#ff6b78"))
-        .child(eye(7)).child(eye(25))));
+  return div().relative().w(68).h(34).flex_none().child(A.still("emblem-mask", 0, 34, 2));
 }
 
 export function callingCard(x, y, h, caught) {
@@ -168,11 +159,10 @@ export function callingCard(x, y, h, caught) {
   const card = div().absolute().left(0).top(8).w(W).h(ch).bg(CARD_INK).shadow_lg().overflow_hidden()
     .children(corner(22, 6, false)).children(corner(22, 6, true))
     .child(div().absolute().left(3).top(3).w(W - 6).h(ch - 6).border_1().border_color("#f4f1ea55"))
-    .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(small ? 1 : 3)
+    .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(0)
       .child(cutout(CARD_THEME, "YOUR BUGS", small ? 9 : 11))
       .child(domino())
-      .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11))
-      .when(!small, (el) => el.child(div().text_size(7).font_bold().text_color("#f4f1eaaa").child("— THE PHANTOM CREW"))));
+      .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11)));
   const dagger = [
     div().absolute().left(W / 2 - 3).top(-9).size(6).rounded_full().bg("#d4a72c"),
     div().absolute().left(W / 2 - 2).top(-4).w(4).h(9).bg("#3a0a10"),

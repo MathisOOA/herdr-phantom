@@ -61,3 +61,8 @@ test("the front-facing chairs exist, in crimson and black", () => {
   const fixture = { chairs: ["chair-front-crimson", "chair-front-black"] };
   for (const chair of fixture.chairs) assert.ok(existsSync(asset(chair, "png")), `missing ${chair}.png`);
 });
+
+test("the calling card's emblem exists", () => {
+  const fixture = { emblem: "emblem-mask" };
+  assert.ok(existsSync(asset(fixture.emblem, "png")), `missing ${fixture.emblem}.png`);
+});
