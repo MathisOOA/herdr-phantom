@@ -21,6 +21,7 @@ RAMPS = {  # coat, dark to light
     "plum": ["#1b0d22", "#381b45", "#5a2c6b", "#814597"],
     "leather": ["#1a0f0a", "#382116", "#583523", "#7f5134"],
     "forest": ["#0a1712", "#173025", "#284c3d", "#3c6c56"],
+    "nightforest": ["#040a07", "#0b1a13", "#142c22", "#1f4233"],  # Ribbit's: a green so dark it reads black
     "scarlet": ["#3d0610", "#8f0f1f", "#d01e2c", "#f2484f"],  # a fitted catsuit, brighter than the coats
     "biker": ["#07070b", "#15141c", "#272635", "#46475c"],  # black riding leathers with a cold sheen
 }
@@ -39,7 +40,7 @@ SILVER, SILVER_DARK, STEEL_SHINE = (214, 220, 230, 255), (120, 128, 142, 255), (
 THIEVES = {  # who: (coat, mask)
     "berry": ("crimson", "black"), "biscuit": ("biker", "steel"), "jazz": ("scarlet", "red"),
     "kuma": ("crimson", "gold"), "mochi": ("navy", "red"), "plum": ("plum", "gold"),
-    "pops": ("leather", "red"), "ribbit": ("forest", "red"),
+    "pops": ("leather", "red"), "ribbit": ("nightforest", "red"),
 }
 
 # The mask's rows, counted from the top of the head (sprite px), read off each still.
@@ -437,6 +438,45 @@ def body_palette(small, who):
     cuts = [ls[int(len(ls) * q)] for q in (0.25, 0.5, 0.75)] if ls else [60, 110, 170]
     return colors, cuts
 
+# Ribbit came as a cute frog: teal hair, and a frog's face (eyes, pink cheeks) on the hood.
+# FROGS get dark hair and a plain hood; the hood keeps its shape.
+FROGS = {"ribbit"}
+DARK_HAIR = ["#170c0a", "#2e1913", "#4a2a1e", "#6a3f2c"]  # a dark brown, so it reads against the hood
+FROG_EYE = (29, 22, 40)  # the frog's dark pupils on the hood, untouched by the coat's ramp
+
+def unfrog(small, who):
+    """Dark hair instead of teal, and the frog's eyes and cheeks off the hood."""
+    W, H = small.size; px = small.load()
+    eye_row = head_top(small) - SHIFT[who] + EYES[who][0]
+    ramp = [hexrgb(h) for h in RAMPS[THIEVES[who][0]]]
+    in_ramp = lambda c: min(sum(abs(a - b) for a, b in zip(c, r)) for r in ramp) < 24
+    hair = [hexrgb(h) for h in DARK_HAIR]
+    out = small.copy(); op = out.load()
+    for y in range(H):
+        for x in range(W):
+            r, g, b, a = px[x, y]
+            if a < 128: continue
+            h, l, sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+            hue = h * 360
+            # teal and blue-grey hair, above the eyes (the eyes keep their colour)
+            if 165 <= hue <= 220 and sat > 0.18 and l > 0.12 and y < eye_row:
+                op[x, y] = (*hair[min(3, int(l * 4.2))], 255)
+            # the frog's pupils, and the whites round them (now the coat's lightest shade)
+            elif (r, g, b) == FROG_EYE:
+                op[x, y] = (*ramp[1], 255)
+            # pink cheeks on the hood: pink with coat next to it
+            elif (hue >= 340 or hue <= 15) and sat > 0.4 and 0.45 < l < 0.75:
+                near = [px[nx, ny] for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)) if 0 <= nx < W and 0 <= ny < H]
+                if any(n[3] >= 128 and in_ramp(n[:3]) for n in near): op[x, y] = (*ramp[2], 255)
+    # the frog's eye whites: the lightest coat shade next to where a pupil was
+    for y in range(H):
+        for x in range(W):
+            if px[x, y][3] >= 128 and px[x, y][:3] == ramp[3] and any(
+                    0 <= x + dx < W and 0 <= y + dy < H and px[x + dx, y + dy][:3] == FROG_EYE
+                    for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)):
+                op[x, y] = (*ramp[2], 255)
+    return out
+
 def main():
     src, dst, *who = sys.argv[1:]
     who = who or list(THIEVES)
@@ -465,6 +505,7 @@ def main():
             elif key in LOCKED: spots = locked([f for f, _ in raw], w, anim)
             else: spots = [None] * len(raw)
             fr = [(dress(f, w, cuts, colors, anim, p), d) for (f, d), p in zip(raw, spots)]
+            if w in FROGS: fr = [(unfrog(f, w), d) for f, d in fr]
             big = [f.resize((f.width * UP, f.height * UP), Image.NEAREST) for f, _ in fr]
             if name.endswith(".png"):
                 big[0].save(f"{dst}/{name}")
