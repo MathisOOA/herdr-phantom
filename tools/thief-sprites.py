@@ -24,7 +24,8 @@ RAMPS = {  # coat, dark to light
     "nightforest": ["#040a07", "#0b1a13", "#142c22", "#1f4233"],  # Ribbit's: a green so dark it reads black
     "scarlet": ["#3d0610", "#8f0f1f", "#d01e2c", "#f2484f"],  # a fitted catsuit, brighter than the coats
     "biker": ["#07070b", "#15141c", "#272635", "#46475c"],  # black riding leathers with a cold sheen
-    "oxblood": ["#09070a", "#17111a", "#2a1f2b", "#47333f"],  # Kuma's riding leathers: black with a red warmth
+    "oxblood": ["#09070a", "#17111a", "#2a1f2b", "#47333f"],  # riding leathers: black with a red warmth
+    "wine": ["#1a0610", "#3a0c1d", "#5e152c", "#88233f"],  # Kuma's fighting gear: a deep bordeaux
 }
 MASKS = {"steel": "#9aa3b2", "white": "#f3efe6", "red": "#d01e2c", "gold": "#e6b52e", "black": "#3b3242", "silver": "#b9c0cc"}
 # (black is a charcoal, not the outline's near-black, so the eyes' outlines and shut lids read on it)
@@ -38,13 +39,17 @@ CATS = {"jazz"}
 HAIR_KEPT = {"jazz": {(0x2e, 0x1f, 0x2a), (0x46, 0x29, 0x29), (0x53, 0x33, 0x2e), (0x64, 0x41, 0x39)}}
 # The rider: a black leather riding jacket with a silver zip and studded shoulders, studded
 # gloves, a steel visor for a mask, and no white collar.
-RIDERS = {"biscuit", "kuma"}
+RIDERS = {"biscuit"}
 # Riders whose bear hood stays up, in leather with silver studs (studded_hood).
-STUDDED_HOODS = {"kuma"}
+STUDDED_HOODS = set()
+# The fighter (tools/kuma-fighter.py takes her hood off first): her fists are wrapped in white
+# bands instead of gloves.
+FIGHTERS = {"kuma"}
+WRAP = ["#8f8a80", "#c4bfb2", "#e6e2d6", "#fbf9f2"]
 SILVER, SILVER_DARK, STEEL_SHINE = (214, 220, 230, 255), (120, 128, 142, 255), (236, 242, 250, 255)
 THIEVES = {  # who: (coat, mask)
     "berry": ("crimson", "black"), "biscuit": ("biker", "steel"), "jazz": ("scarlet", "red"),
-    "kuma": ("oxblood", "silver"), "mochi": ("navy", "red"), "plum": ("plum", "gold"),
+    "kuma": ("wine", "gold"), "mochi": ("navy", "red"), "plum": ("plum", "gold"),
     "pops": ("leather", "red"), "ribbit": ("nightforest", "red"),
 }
 
@@ -68,6 +73,11 @@ LOCKED = {("pops", "nap")}
 # brows pass for lashes, and their shut eyes for a mouth. The mask spans
 # EYES' rows from there, so it covers the eyes in every frame, open or shut.
 MASK_TOP = {
+    # Kuma's new fringe (tools/kuma-fighter.py) shows skin on her forehead that passes for lashes:
+    # she looks down to type, and turns her head walking and sipping.
+    ("kuma", "type"): [21] * 6,
+    ("kuma", "walk"): [19, 17, 18, 19, 20, 19, 18, 19],
+    ("kuma", "drink"): [20, 18, 17, 18, 20, 20, 20],
     ("berry", ""): [19],
     ("berry", "type"): [19] * 6,
     ("berry", "drink"): [22, 20, 17, 16, 17, 21, 22],
@@ -90,7 +100,7 @@ MASK_TOP = {
     ("plum", "help"): [15, 14, 14, 14, 15, 14, 14, 14],
     ("plum", "walk"): [15, 15, 15, 15, 15, 15, 15, 16],
 }
-HOODS = {"kuma", "mochi", "ribbit"}
+HOODS = {"mochi", "ribbit"}
 # Thieves in glasses: the frames look like lashes and the lenses are not skin, so the mask stays
 # where the still says the eyes are and covers the lenses too.
 GLASSES = {"mochi"}
@@ -300,9 +310,9 @@ def dress(small, who, cuts, coat_colors, anim="", placed=None):
     top_of_head, eyes, face, shut = placed or place(small, who, anim)
     chin = top_of_head + CHIN[who]
     cat = who in CATS
-    keep_red = coat not in ("crimson", "scarlet", "oxblood")
+    keep_red = coat not in ("crimson", "scarlet", "oxblood", "wine")
     rider = who in RIDERS
-    gloves = BLACK_GLOVE if cat or rider else GLOVE
+    gloves = WRAP if who in FIGHTERS else BLACK_GLOVE if cat or rider else GLOVE
     glove_cells = set()
     hood = who in HOODS
     out = small.copy(); o = out.load()
