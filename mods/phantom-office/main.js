@@ -9,7 +9,7 @@
 // dark, the windows show the real weather, and the office decorates for the season.
 // Hover anyone to see what they're working on; click them to go to their terminal.
 import { View, div, svg, PathBuilder, Background } from "gpui-kit";
-import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings, playSound } from "herdr";
+import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings, playSound, focused } from "herdr";
 import * as A from "./art.js";
 import * as D from "./decor.js";
 import { fitScale, logicalSize } from "./fit.js";
@@ -1010,7 +1010,12 @@ export default class Office extends View {
   // alarm once anyone is alarmed (a question, or a prompt left too long), else the beacon.
   alarmLight(W, H, g, here, alarmed, cornered) {
     const trouble = [...alarmed, ...cornered.filter((a) => !alarmed.includes(a))];
-    const target = here.find((a) => a.address === beaconFor(here, trouble, here.find((k) => k.focused)?.address ?? null));
+    // the agent you are on: herdr's focused terminal (as phantom-status reads it); click into
+    // the office itself and the last one you were on keeps it
+    const f = focused();
+    const on = f?.agent ?? f?.terminal ?? null;
+    if (on && here.some((a) => a.address === on)) this.onAgent = on;
+    const target = here.find((a) => a.address === beaconFor(here, trouble, this.onAgent ?? null));
     if (!target) return [];
     return alarmed.length ? D.alarm(W, H, [this.overHead(target, g)]) : this.beacon(W, H, g, target);
   }
