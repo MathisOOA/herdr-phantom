@@ -1,9 +1,9 @@
 # Phantom Heist for Herdr
 
-A heist-crew layout for Herdr: your agents as a crew of pixel thieves,
+A black-and-red heist layout for Herdr: your agents as chibi coworkers in a pixel-art office,
 your Asana tasks as targets, and your Claude Code spend in the status bar.
 
-![The Hideout](preview.png)
+![Phantom Heist with the Office strip](preview.png)
 
 See [RECIPE.md](RECIPE.md) for everything it shows and does.
 
@@ -35,12 +35,6 @@ keep the token out of commits and chat.
 In Herdr settings, add `"phantom": { "budget5h": 50, "budget7d": 400 }` (dollars) to show
 meters on the 5H and 7D chips.
 
-## Your own crew art
-
-Replace or add sprites in `mods/phantom-office/sprites/`; see its
-[README](mods/phantom-office/sprites/README.md). `node tools/make-sprites.mjs` regenerates
-the default crew.
-
 ## Development
 
 ```sh
@@ -50,6 +44,10 @@ herdr-app check ~/.config/herdr-app/mods/phantom-office   # and the other mods
 
 ## Credits and license
 
-- The crew, sprites and layout are original. No characters, logos or art from any game are included.
+- The agents strip (`mods/phantom-office/`: code and pixel art) is the Office scene from
+  [DustyPolk/herdr-office](https://github.com/DustyPolk/herdr-office), MIT, copied unchanged except for
+  the asset path. Its art was made with [PixelLab](https://pixellab.ai). Licence text:
+  `mods/phantom-office/LICENSE`.
+- The rest of the layout (theme, sidebar, targets, status bar, report) is original.
 - [Anton](https://fonts.google.com/specimen/Anton) by Vernon Adams is under the SIL Open Font
   License 1.1, see `mods/phantom-kit/fonts/OFL.txt`.

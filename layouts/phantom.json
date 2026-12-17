@@ -325,10 +325,10 @@
           "id": "office",
           "type": "block",
           "size": {
-            "px": 210
+            "px": 250
           },
-          "min": 140,
-          "max": 320,
+          "min": 170,
+          "max": 520,
           "content": {
             "mod": "phantom-office"
           }
