@@ -22,7 +22,7 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   side-on, typing in a chair; everyone else sits behind it facing the room, in one of the crew's cat-eared office chairs
   turned to face the room, whose back, ears and armrests show over the table (and round them), over a laptop seen from the back (its top edge glows blue, red or green with their
   status). There are always three chairs behind, so the table has at least 5 seats; it grows with the crew.
-  Round it, activity corners: a gear locker by the door (open doors, spare masks, a coil of rope, a grappling hook, a crowbar, a flashlight and a lockpick roll, a duffel bag at its foot; `tools/gear-locker.py`), the safe, the café counter and the water cooler,
+  Round it, activity corners: a gear locker against the back wall, midway between the window and the calling card under WHO ARE THEY? (open doors, spare masks, a coil of rope, a grappling hook, a crowbar, a flashlight and a lockpick roll, a duffel bag at its foot; `tools/gear-locker.py`), the safe by the door (hover it: it opens on the day's haul), the café counter and the water cooler,
   then the lounge (couch, armchair, lamp, cat tree). The extras (umbrellas, lamp, cat tree) go first on a narrow
   strip; after that the scene shrinks rather than drop the gear corner, the safe or the armchair.
   Behaviour is upstream's: working agents type; idle ones walk to the water cooler and nap on the couch after 10

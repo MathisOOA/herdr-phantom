@@ -364,7 +364,7 @@ export default class Office extends View {
     const slot = A.SLOT * P;
     const row = [
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
-      ["gear", A.w("gear-locker") * GEAR_SCALE, 10, 1], ["treasure", 30 * S, 6, 2],
+      ["treasure", 30 * S, 10, 2],
       ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
       ["couch", A.w("couch-lavender"), 4], ["armchair", A.w("armchair"), 6, 2], ["lamp", A.w("floorlamp"), 6, 3],
       ["tree", A.w("cattree"), 8, 3], ["plantR", A.w("monstera"), 0],
@@ -612,7 +612,14 @@ export default class Office extends View {
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
     let pictures = 0, windows = 0, cork = false;
-    const pane = (x) => D.windowPane(x, 18, 120, winH, s, weather, windows++);
+    // remember the last window left of the calling card: the gear locker stands midway between
+    this.leftPaneEnd = null;
+    const pane = (x) => {
+      if (x + 120 <= cardX) this.leftPaneEnd = x + 120;
+      return D.windowPane(x, 18, 120, winH, s, weather, windows++);
+    };
+    this.cardX = cardX;
+    this.clipsAt = [];
     for (let x = 16, k = 0, side = 0; x < W - 40;) {
       const hit = busy.find(([a, b]) => x + 120 > a && x < b);
       if (hit) { x = hit[1]; continue; }
@@ -642,6 +649,7 @@ export default class Office extends View {
       // Next to the investigation board, the surveillance wall.
       if (corkHere && x + 250 < g.end) { els.push(...this.cctv(g, x + 136, 14, 104, Math.min(78, winH))); k++; x += 260; continue; }
       if (!busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end)
+        if (k % 2 === 0) this.clipsAt.push(gap);
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
           : D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
       k++;
@@ -898,9 +906,17 @@ export default class Office extends View {
   // Behind the table and whoever walks past.
   treasure(g) {
     const S = g.S, base = g.wallBase + 2 * S;
-    const safeX = g.at.treasure ?? g.table.x - 70 * S;
+    const safeX = g.at.treasure ?? g.doorX + A.w("door") + 40 * S;
+    const w = A.w("gear-locker") * GEAR_SCALE;
+    // the gear locker: centred between the window and the calling card, if there is room
+    const a = this.leftPaneEnd, b = this.cardX;
+    const gearX = a != null && b != null && b - a > w ? (a + b) / 2 - w / 2 : null;
+    // and over it, on the wall, the WHO ARE THEY? clipping (unless the wall already hung one there)
+    const mid = gearX == null ? null : gearX + w / 2;
+    const clip = mid != null && !(this.clipsAt ?? []).some((c) => Math.abs(c - mid) < 90);
     return [
-      ...(g.at.gear == null ? [] : this.gear(g, base)),
+      ...(clip ? [this.clipping(mid - 38, 30, CLIPPINGS[0])] : []),
+      ...(gearX == null ? [] : this.gear(g, base, gearX)),
       ...this.safe(g, this.safeHover || Date.now() < (this.safeOpen ?? 0), safeX, base),
     ];
   }
@@ -1062,8 +1078,8 @@ export default class Office extends View {
 
   // The gear corner: the crew's open locker (spare masks, rope, a grappling hook, a crowbar, a
   // flashlight, a lockpick roll) with a duffel bag at its foot.
-  gear(g, base) {
-    const S = g.S, x = g.at.gear;
+  gear(g, base, x) {
+    const S = g.S;
     const w = A.w("gear-locker") * GEAR_SCALE;
     return [shade(x + w / 2, base - S, w + 4 * S, 6 * S), A.still("gear-locker", x, base, S * GEAR_SCALE)];
   }
