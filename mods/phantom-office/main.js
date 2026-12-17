@@ -48,6 +48,8 @@ const HANGING = ["hang-ivy", "hang-pink"];
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
 const COURIER = "courier";
 const SAFE_OPEN_MS = 2600;
+const CHAT_TURN = 4400; // ms for one back-and-forth at the cooler
+const HIGH_FIVE_MS = 3200;
 
 // A soft contact shadow on the floor, centred on x, its middle on the floor line y.
 function shade(x, y, w, h, o = 0.3) {
@@ -256,6 +258,8 @@ export default class Office extends View {
         this.loot = addLoot(this.loot, dayOf(new Date(now)), 1);
         saveJson("office.loot", this.loot);
         this.safeOpen = now + SAFE_OPEN_MS;
+        this.highFive = { address: a.address, until: now + HIGH_FIVE_MS };
+        cx.timer.after(HIGH_FIVE_MS + 50, (cx) => cx.notify());
         cx.timer.after(SAFE_OPEN_MS + 50, (cx) => cx.notify());
       }
       this.seen[a.address] = { status: a.status, who: this.who[a.address], name: String(this.who[a.address] ?? a.space_name ?? "").toUpperCase(), title: a.title || a.tab_name || a.space_name || "" };
@@ -459,6 +463,7 @@ export default class Office extends View {
     const idle = here.filter((a) => a.status === "idle").sort((a, b) => this.idleSince[a.address] - this.idleSince[b.address]);
     const nappers = pizzaHere ? [] : idle.filter((a) => now - this.idleSince[a.address] > NAP_AFTER).slice(0, COUCH_SEATS);
     const chatters = idle.filter((a) => !nappers.includes(a) && !this.gather?.addrs.includes(a.address));
+    this.turn = {};
     this.idleNow = chatters.map((a) => a.address); // the board draws chatters, never the couch sleepers
     const place = {};
     nappers.forEach((a, k) => { place[a.address] = { spot: "couch", x: g.couchX + (17 + k * 26) * S, y: g.floorY - 8 * S, face: 1 }; });
@@ -468,6 +473,7 @@ export default class Office extends View {
       const left = k % 2 === 0;
       const ring = Math.floor(k / 2) * 20 * S;
       place[a.address] = { spot: pizzaHere ? "pizza" : "cooler", x: left ? hub.left - ring : hub.right + ring, y: g.floorY, face: left ? 1 : -1 };
+      this.turn[a.address] = k % 2;
     });
     // Looking at the objectives board, for a few seconds.
     if (this.boardInfo && this.gather) {
@@ -544,6 +550,7 @@ export default class Office extends View {
         ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
         ...this.vignette(W, H),
         ...this.spotlights(H, g, here),
+        ...this.highFives(g, here, place, now),
         ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address]))
           : cornered.length ? this.beacon(W, H, g, cornered[0]) : []),
         ...this.gatherBubble(),
@@ -784,6 +791,24 @@ export default class Office extends View {
       A.still(when === "winter" ? "t-snowglobe" : "t-candle", mid - 22 * S, top + S),
     );
     return els;
+  }
+
+  // When someone finishes with a teammate working beside them at the table: a high five.
+  highFives(g, here, place, now) {
+    const hf = this.highFive;
+    if (!hf || now > hf.until || place[hf.address]?.spot !== "desk") return [];
+    const S = g.S;
+    const mine = g.seatOf(this.desk[hf.address]);
+    const mate = here.filter((a) => a.address !== hf.address && place[a.address]?.spot === "desk")
+      .map((a) => g.seatOf(this.desk[a.address])).sort((p, q) => Math.abs(p.x - mine.x) - Math.abs(q.x - mine.x))[0];
+    if (!mate || Math.abs(mate.x - mine.x) > 70 * S) return [];
+    const mid = (mine.x + mate.x) / 2, y = Math.min(mine.y, mate.y) - 58 * S;
+    return [
+      div().absolute().top(y).text_size(14).child("✋").loop("left", { from: mid - 22, to: mid - 12, period: 500 }),
+      div().absolute().top(y).text_size(14).child("✋").loop("left", { from: mid + 8, to: mid - 2, period: 500 }),
+      div().absolute().left(mid - 10).top(y - 14).text_size(11).font_bold().text_color("#f0c040").child("✦ ✦")
+        .loop("opacity", { from: 0, to: 1, period: 500 }),
+    ];
   }
 
   // A violet spotlight from the ceiling on whoever is waiting on an answer from you.
@@ -1235,7 +1260,9 @@ export default class Office extends View {
     let bubble = null;
     if (walking) bubble = null;
     else if (at.spot === "pizza") bubble = this.bubble(top, "#e8604f").frames(rotate(PIZZA_CHAT, pal % PIZZA_CHAT.length), 1800 + (pal % 900));
-    else if (at.spot === "cooler") bubble = this.bubble(top, "#5b4a5e").frames(rotate(CHAT, pal % CHAT.length), 2200 + (pal % 1500));
+    // At the cooler they take turns: one speaks while the other listens.
+    else if (at.spot === "cooler") bubble = this.bubble(top, "#5b4a5e").frames(rotate(CHAT, pal % CHAT.length), CHAT_TURN)
+      .loop("opacity", this.turn?.[a.address] ? { from: 1, to: 0, period: CHAT_TURN } : { from: 0, to: 1, period: CHAT_TURN });
     else if (napping) bubble = this.bubble(top, "#8b78d6").frames(["z", "zZ", "zZz", "zZ"], 900);
     else if (this.asking?.has(a.address)) bubble = this.bubble(top, "#7c4ddb").child("?").loop("opacity", { from: 0.6, to: 1, period: 900 });
     else if (alarmed) bubble = this.bubble(top, "#e05252").child("HELP!!").loop("opacity", { from: 0.5, to: 1, period: 400 });
