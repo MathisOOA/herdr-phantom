@@ -49,7 +49,6 @@ const HANGING = ["hang-ivy", "hang-pink"];
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
 const COURIER = "courier";
 const SAFE_OPEN_MS = 2600;
-const WALL_SHIFT = 72; // sprite px of room left free before the table, for the gear locker
 const GEAR_SCALE = 1.25; // the gear locker, a little larger than the sprites round it
 const CHAT_TURN = 4400; // ms for one back-and-forth at the cooler
 const HIGH_FIVE_MS = 3200;
@@ -366,10 +365,13 @@ export default class Office extends View {
     const slot = A.SLOT * P;
     const row = [
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
-      ["treasure", 30 * S, 10 + WALL_SHIFT + A.w("monstera") / S, 2],
+      // after the safe, just the room the gear locker needs against the wall before the table
+      ["treasure", 30 * S, 14 + A.w("gear-locker") * GEAR_SCALE / S, 2],
       ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
       ["couch", A.w("couch-lavender"), 4], ["lamp", A.w("floorlamp"), 6, 3],
       ["tree", A.w("cattree"), 8, 3],
+      // the back-wall monstera's corner, past the lounge
+      ["plantR", A.w("monstera") * 0.6, 0],
     ].map(([key, w, gap, drop = 0]) => ({ key, w, gap: gap * S, drop }));
     const total = () => row.reduce((n, p) => n + p.w + p.gap, 0);
     // What the room can't do without: everything but the extras (drop 3). The scale shrinks to fit it.
