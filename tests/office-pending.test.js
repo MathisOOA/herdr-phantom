@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withPending } from "../mods/phantom-office/pending.js";
+import { withPending, boardKey } from "../mods/phantom-office/pending.js";
 
 test("withPending", () => {
   const cases = [
@@ -10,4 +10,16 @@ test("withPending", () => {
     { name: "no terminal record", agents: [{ address: "t1", status: "blocked" }], terminals: [], expected: ["blocked"] },
   ];
   for (const c of cases) assert.deepEqual(withPending(c.agents, c.terminals).map((a) => a.status), c.expected, c.name);
+});
+
+// The heist board redraws when this key changes: a question's label can land after the status.
+test("boardKey", () => {
+  const blocked = [{ address: "t1", status: "blocked" }, { address: "t2", status: "working" }];
+  const cases = [
+    { name: "the label lands after the status", before: [blocked, []], after: [blocked, [{ address: "t1", labels: { "claude.ask": "1" } }]], changed: true },
+    { name: "nothing changed", before: [blocked, []], after: [blocked, []], changed: false },
+    { name: "another terminal's label", before: [blocked, []], after: [blocked, [{ address: "t9", labels: { "claude.ask": "1" } }]], changed: false },
+    { name: "the same agents in another order", before: [blocked, []], after: [[...blocked].reverse(), []], changed: false },
+  ];
+  for (const c of cases) assert.equal(boardKey(...c.before) !== boardKey(...c.after), c.changed, c.name);
 });

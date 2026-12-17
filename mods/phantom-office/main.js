@@ -18,7 +18,7 @@ import { boardPlate } from "./board.js";
 import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
 import { stolen, plateDots } from "./lib/targets.js";
-import { withPending } from "./pending.js";
+import { withPending, boardKey } from "./pending.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
@@ -156,6 +156,12 @@ export default class Office extends View {
     saveNumber("office.incident", this.incident);
     cx.timer.every(30000, (cx) => { this.now = new Date(); cx.notify(); });
     cx.timer.every(9000, (cx) => { if (this.wanderCat()) cx.notify(); });
+    // A question's label (claude.ask) can land after the agent's status changed, and labels
+    // don't redraw the strip: look every 2 s and redraw when the heist board would change.
+    cx.timer.every(2000, (cx) => {
+      const key = boardKey(agents(), terminals());
+      if (key !== this.boardKey) { this.boardKey = key; cx.notify(); }
+    });
     cx.timer.every(45000, (cx) => {
       const addrs = this.gather || !this.boardInfo ? [] : gatherPick(this.idleNow, Boolean(this.party));
       if (!addrs.length) return;
