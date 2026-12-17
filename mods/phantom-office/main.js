@@ -655,6 +655,7 @@ export default class Office extends View {
       under("monstera", at.plantR), shade(at.plantL + A.w("fig") / 2, f - S, A.w("fig"), 6 * S),
       A.still("rug", g.coolerX + A.w("cooler") / 2 - A.w("rug") / 2, f + 10 * S),
       A.still("counter", at.counter, f),
+      ...this.steam(at.counter + A.w("counter") * 0.2, f - A.h("counter") * 0.7, S, 7),
       ...(pizzaHere ? [A.still("pizza-open", at.counter + 15 * S, f - 26 * S)] : []),
       A.still("cooler", at.cooler, f),
       A.still("couch-lavender", at.couch, f),
@@ -794,6 +795,13 @@ export default class Office extends View {
     ];
   }
 
+  // Steam curling up from something hot: a few soft puffs rising and fading, out of step.
+  steam(x, y, S, seed = 0) {
+    return [0, 1, 2].map((k) => div().absolute().left(x + ((k + seed) % 3 - 1) * S).w(3 * S).h(3 * S).rounded_full().bg("#f4f1ea")
+      .loop("top", { from: y, to: y - 12 * S, period: 2200 + k * 500 + (seed % 400), easing: "ease-out" })
+      .loop("opacity", { from: 0.75, to: 0, period: 2200 + k * 500 + (seed % 400), easing: "ease-out" }));
+  }
+
   // The day's haul, heaped in front of the heist table: a sack, a case, a gold bar or a gem for
   // each job done today, and a tag with the rest once the heap is full. Gone at midnight.
   lootPile(g) {
@@ -863,6 +871,7 @@ export default class Office extends View {
     if (a) {
       const mugX = s.kind === "behind" ? s.x + 12 * S : s.kind === "left" ? g.table.x + 20 * S : g.table.x + g.table.w - 30 * S;
       els.push(A.still(mugOf(a), mugX, top + S));
+      if (!away && st !== "idle") els.push(...this.steam(mugX + 3 * S, top - 8 * S, S, A.hashOf(a.address)));
       if (branch && s.kind === "behind") els.push(this.sticky(branch, s.x - 12 * S, top + 18 * S));
       const plate = this.plate(a);
       const pw = s.kind === "behind" ? 38 * S : 62 * S;
@@ -1081,6 +1090,9 @@ export default class Office extends View {
     if (doing === "lean" && st === "working") body = div().absolute().size_full().child(body).loop("top", { from: 0, to: S, period: 260 + (A.hashOf(a.address) % 120) });
     if (lift) body = div().absolute().left(0).top(-lift).size_full().child(body);
     if (alarmed && !walking) body = div().absolute().size_full().child(body).loop("top", { from: 0, to: -2 * S, period: 300 });
+    // Breathing: a slow one-pixel rise, each at their own pace so they don't move together.
+    else if (!walking && doing !== "lean") body = div().absolute().size_full().child(body)
+      .loop("top", { from: 0, to: -S, period: 2400 + (A.hashOf(a.address) % 1100), easing: "ease-in-out" });
     const sweaty = doing.startsWith("type") && tab?.working_since && Date.now() - tab.working_since > SWEAT_AFTER;
     const sweat = sweaty ? [0, 1].map((k) => div().absolute().left((A.BOX_W / 2 + (k ? 9 : -12)) * S).w(2 * S).h(3 * S).rounded(2 * S).bg("#8fd0f5")
       .loop("top", { from: (A.BOX_H - 46 + k * 2) * S - lift, to: (A.BOX_H - 36 + k * 2) * S - lift, period: 900 + k * 300, easing: "ease-in" })) : [];
