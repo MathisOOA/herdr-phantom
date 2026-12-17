@@ -111,8 +111,8 @@ export const hanging = (name, x) => A.still(name, x, A.h(name));
 // The cat clock: the time where its hands would be.
 export function clock(x, y, text) {
   const S = A.S;
-  return div().absolute().left(x).top(y).w(A.w("clock-cat")).h(A.h("clock-cat"))
-    .child(A.still("clock-cat", 0, A.h("clock-cat")))
+  return div().absolute().left(x).top(y).w(A.w("clock-cat-red")).h(A.h("clock-cat-red"))
+    .child(A.still("clock-cat-red", 0, A.h("clock-cat-red")))
     .child(div().absolute().left(3 * S).top(9 * S).w(17 * S).h(11 * S).flex().items_center().justify_center()
       .text_size(S >= 3 ? 11 : 8).font_bold().text_color(INK).child(text));
 }

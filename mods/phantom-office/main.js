@@ -605,10 +605,11 @@ export default class Office extends View {
         ? { who: this.who[star.address], name: star.space_name } : null),
       ...(remotes.length ? [(x) => D.videoWall(x + 4, 12, winH + 4, remotes)] : []),
     ];
-    const clockX = zoneX - A.w("clock-cat") - 16;
     const plate = this.boardInfo;
     // The calling card hangs in the middle, right over the heist table.
     const cardX = Math.round(g.table.x + g.table.w / 2 - 62);
+    // The cat clock: midway between the calling card and the heist board.
+    const clockX = Math.round((cardX + 124 + zoneX) / 2 - A.w("clock-cat-red") / 2);
     els.push(D.callingCard(cardX, 12, winH, blockedNow));
     const busy = [[cardX - 16, cardX + 146], [g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];

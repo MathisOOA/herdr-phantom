@@ -20,6 +20,7 @@ export const SIZE = {
   "chair-side-sky-front": [29, 43],
   "claw": [38, 60],
   "clock-cat": [22, 30],
+  "clock-cat-red": [22, 30], // tools/red-clock.py
   "coatrack": [23, 45],
   "cooler": [21, 47],
   "couch-lavender": [60, 36],
