@@ -364,7 +364,7 @@ export default class Office extends View {
     const slot = A.SLOT * P;
     const row = [
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
-      ["gear", A.w("gear-locker") * GEAR_SCALE, 16, 1], ["safe", 26 * S, 12, 2],
+      ["gear", A.w("gear-locker") * GEAR_SCALE, 10, 1], ["treasure", 66 * S, 4, 2],
       ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
       ["couch", A.w("couch-lavender"), 4], ["armchair", A.w("armchair"), 6, 2], ["lamp", A.w("floorlamp"), 6, 3],
       ["tree", A.w("cattree"), 8, 3], ["plantR", A.w("monstera"), 0],
@@ -524,7 +524,6 @@ export default class Office extends View {
       ...ends.map((s) => A.still(`${chairOf(s.i)}${s.face < 0 ? "-l" : ""}`, s.chairX, g.floorY)),
       ...people.filter((p) => p.seated && p.kind !== "behind").map((p) => p.el),
       ...this.heistTable(g, when),
-      ...this.lootPile(g),
       ...ends.filter((s) => sitting.has(s.i)).map((s) => A.still(`${chairOf(s.i)}-front${s.face < 0 ? "-l" : ""}`, s.chairX, g.floorY)),
       ...Array.from({ length: deskCount }, (_, i) => {
         const a = byDesk[i];
@@ -540,6 +539,7 @@ export default class Office extends View {
       .on_size_change((size, cx) => { this.size = logicalSize(size, settings()?.zoom); cx.notify(); })
       .children([
         ...this.room(W, H, g, sky(hour), list, all, now, when),
+        ...this.treasure(g),
         ...tableScene,
         ...this.lounge(g, pizzaHere, when),
         ...here.flatMap((a) => this.interns(a, descendants(all, a.address), g)),
@@ -693,7 +693,6 @@ export default class Office extends View {
       A.still("couch-lavender", at.couch, f),
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),
       ...(at.gear == null ? [] : this.gear(g)),
-      ...(at.safe == null ? [] : this.safe(g, Date.now() < (this.safeOpen ?? 0))),
       ...(at.lamp == null ? [] : [A.still("floorlamp", at.lamp, f)]),
       ...(at.tree == null ? [] : [A.still("cattree", at.tree, f), A.still("t-catbowl", at.tree - 6 * S, f + 5 * S), A.still("t-yarn", at.tree + 30 * S, f + 6 * S)]),
       A.still("monstera", at.plantR, f),
@@ -894,10 +893,21 @@ export default class Office extends View {
     ];
   }
 
+  // The treasure corner, against the back wall between the gear locker and the table: the safe,
+  // and the day's loot heaped beside it. Behind the table and whoever walks past.
+  treasure(g) {
+    const S = g.S, base = g.wallBase + 2 * S;
+    const safeX = g.at.treasure ?? g.table.x - 70 * S;
+    return [
+      ...this.safe(g, Date.now() < (this.safeOpen ?? 0), safeX, base),
+      ...this.lootPile(g, safeX + 30 * S, base),
+    ];
+  }
+
   // The crew's safe, against the wall: heavy steel, a dial and a handle. Each job done, its
   // door swings open for a moment on the gold inside.
-  safe(g, open) {
-    const S = g.S, f = g.floorY, x = g.at.safe;
+  safe(g, open, x, f) {
+    const S = g.S;
     const w = 26 * S, h = 30 * S, top = f - h;
     const els = [
       shade(x + w / 2, f - S, w + 6 * S, 6 * S),
@@ -983,12 +993,11 @@ export default class Office extends View {
 
   // The day's haul, heaped in front of the heist table: a sack, a case, a gold bar or a gem for
   // each job done today, and a tag with the rest once the heap is full. Gone at midnight.
-  lootPile(g) {
-    const S = g.S * 1.5;
+  lootPile(g, x0, base) {
+    const S = g.S * 1.2;
     const count = lootToday(this.loot, dayOf(this.now));
     if (!count) return [];
     const pile = lootPile(count);
-    const x0 = g.table.x + g.table.w / 2 - 16 * S, base = g.floorY + g.S;
     const els = pile.items.map(({ kind, row, col }) => {
       const x = x0 + col * 8 * S + row * 4 * S, y = base - (row + 1) * 6 * S;
       return this.lootItem(kind, x, y, S);
