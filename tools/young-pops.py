@@ -69,12 +69,12 @@ def young(small, shift, anim=""):
             if c[:3] == GLINT: o[x, y] = (*WHITE, 255)
             elif is_grey(c[:3]) and y <= eye_bot + 1 and any(eye_white(x + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1)):
                 o[x, y] = (*WHITE, 255)  # the lens's grey glare over the eye
-            elif y < eye_top - 1: continue  # above the eyes, only the lens's glare
-            elif is_frame(c[:3]): o[x, y] = (*base, 255)
             elif T.is_outline(c[:3]) and 2 < x < W - 3 and (warm_at(x, y + 1) or (dark_at(x, y + 1) and warm_at(x, y + 2))):
                 # the arm of the glasses: hair where it crosses the hair, skin on the cheek
                 above = px[x, y - 1]
                 o[x, y] = pick(HAIR, above[:3]) if above[3] >= 128 and is_grey(above[:3]) else (*base, 255)
+            elif y < eye_top - 1: continue  # above the eyes, only the glare and the arm
+            elif is_frame(c[:3]): o[x, y] = (*base, 255)
     for y in range(H):
         for x in range(W):
             c = px[x, y]
