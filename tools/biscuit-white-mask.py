@@ -68,19 +68,31 @@ def restyle(small):
         for x in range(W):
             if px[x, y][3] >= 200 and is_hair(px[x, y]): px[x, y] = ramp(HAIR, px[x, y], 25, 150)
     INK = (17, 12, 16, 255)
-    for y in range(top, bottom + 1):  # then the mask: cream over the eyes, a touch of shade towards the bottom
-        shade = MASK[3] if y == top else MASK[2] if y < bottom else MASK[1]
-        shade = tuple(int(shade[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
-        for x in range(max(0, x0 + 1), min(W, x1)):
-            c = orig[x, y]
+    SLIT = (40, 28, 36, 255)
+    lo, hi = x0 + 2, x1 - 2                    # the mask sits inside the head, never past its edge
+    mid, nose = (lo + hi) / 2, abs(hi - lo) * 0.09
+    def rows_at(x):                            # a domino shape: ends dip, the nose bridge lifts
+        dip = 1 if (x <= lo + 1 or x >= hi - 1) else 0
+        lift = 1 if abs(x - mid) <= nose else 0
+        return top + dip, bottom + dip - lift
+    for x in range(max(0, lo), min(W, hi + 1)):
+        r0, r1 = rows_at(x)
+        for y in range(r0, r1 + 1):
+            c = orig[x, y] if 0 <= y < H else (0, 0, 0, 0)
             if c[3] < 200: continue
-            if is_hair(c) and lum(c) >= 55 and (x < x0 + 4 or x > x1 - 4): continue  # hair at the head's sides stays on top
-            if (x in (x0 + 1, x1 - 1)) and y in (top, bottom): continue  # rounded ends
-            px[x, y] = shade
-    for y in (top - 1, bottom + 1):  # a dark edge above and below, so it reads as a mask and not a sticker
-        if 0 <= y < H:
-            for x in range(max(0, x0 + 2), min(W, x1 - 1)):
-                if orig[x, y][3] >= 200 and not (is_hair(orig[x, y]) and lum(orig[x, y]) >= 55): px[x, y] = INK
+            if is_hair(c) and lum(c) >= 55 and (x < lo + 2 or x > hi - 2): continue  # hair at the sides stays on top
+            shade = MASK[3] if y == r0 else MASK[2] if y < r1 else MASK[1]
+            px[x, y] = tuple(int(shade[k:k + 2], 16) for k in (1, 3, 5)) + (255,)
+        for y in (r0 - 1, r1 + 1):             # a dark edge so it reads as a mask, not a sticker
+            if 0 <= y < H and orig[x, y][3] >= 200 and not (is_hair(orig[x, y]) and lum(orig[x, y]) >= 55) and px[x, y] != (0, 0, 0, 0):
+                if px[x, y][:3] not in {tuple(int(c[k:k + 2], 16) for k in (1, 3, 5)) for c in MASK}: px[x, y] = INK
+    for y in range(top, bottom + 2):           # what is left of the old red band, outside the new mask: back to skin
+        for x in range(W):
+            if (x < lo or x > hi) and orig[x, y][3] >= 200 and is_red(orig[x, y]):
+                for dy in (2, 3, -2, -3, 4):
+                    yy = y + dy
+                    if 0 <= yy < H and orig[x, yy][3] >= 200 and not is_red(orig[x, yy]):
+                        px[x, y] = orig[x, yy]; break
     return small
 
 def main(src, dst):
