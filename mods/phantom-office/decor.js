@@ -130,28 +130,65 @@ export function whiteboard(x, y, rows) {
     .child(div().absolute().left(15).top(6).w(126).h(1).bg("#e02a3a"));
 }
 
-// The crew's calling card, stuck to the wall with a dagger: a red domino mask between two
-// lines of ransom-note letters. While someone is blocked a CAUGHT! stamp flashes across it.
+// The crew's calling card, stuck to the wall with a dagger over a red card behind it: red
+// corners, a domino mask between two lines of ransom-note letters, and the crew's signature.
+// While someone is blocked a CAUGHT! stamp flashes across it.
 const CARD_THEME = { accent: "#d01e2c" };
+const CARD_RED = "#d01e2c";
+const CARD_INK = "#121014";
+
+// A pixel staircase triangle filling one corner of a w-by-w square.
+function corner(w, steps, flip) {
+  const st = w / steps;
+  return Array.from({ length: steps }, (_, k) => {
+    const len = w - k * st;
+    const el = div().absolute().h(st).w(len).bg(CARD_RED);
+    return flip ? el.right(0).bottom(k * st) : el.left(0).top(k * st);
+  });
+}
+
+function domino() {
+  const eye = (left) => div().absolute().left(left).top(5).w(12).h(7).rounded_full().bg(CARD_INK)
+    .child(div().absolute().left(left < 20 ? 7 : 2).top(1).size(2).bg("#f4f1ea"));
+  return div().relative().w(56).h(20).flex_none()
+    .child(div().absolute().left(0).top(12).w(9).h(3).bg(CARD_RED))
+    .child(div().absolute().left(2).top(15).w(5).h(3).bg("#8e1a28"))
+    .child(div().absolute().left(47).top(12).w(9).h(3).bg(CARD_RED))
+    .child(div().absolute().left(49).top(15).w(5).h(3).bg("#8e1a28"))
+    .child(div().absolute().left(5).top(0).w(46).h(18).rounded(9).bg("#000000").p(1)
+      .child(div().size_full().rounded(8).bg(CARD_RED)
+        .child(div().absolute().left(6).top(2).w(14).h(2).rounded(1).bg("#ff6b78"))
+        .child(eye(7)).child(eye(25))));
+}
+
 export function callingCard(x, y, h, caught) {
   const ch = Math.min(h, 100);
-  const mask = div().relative().w(44).h(15).flex_none()
-    .child(div().absolute().left(0).top(4).size(6).bg("#d01e2c"))
-    .child(div().absolute().left(38).top(4).size(6).bg("#d01e2c"))
-    .child(div().absolute().left(4).top(0).w(36).h(15).rounded(7).bg("#d01e2c")
-      .child(div().absolute().left(5).top(4).w(11).h(6).rounded_full().bg("#121014"))
-      .child(div().absolute().left(20).top(4).w(11).h(6).rounded_full().bg("#121014")));
-  return div().absolute().left(x).top(y).w(118).h(ch + 8)
-    .child(div().absolute().left(0).top(8).w(118).h(ch).bg("#121014").border_2().border_color("#d01e2c")
-      .flex().flex_col().items_center().justify_around().py(3)
-      .child(cutout(CARD_THEME, "YOUR BUGS", ch < 70 ? 9 : 11))
-      .child(mask)
-      .child(cutout(CARD_THEME, "ARE OURS", ch < 70 ? 9 : 11)))
-    .child(div().absolute().left(57).top(-8).w(4).h(10).rounded(1).bg("#5a0f1b"))
-    .child(div().absolute().left(51).top(2).w(16).h(3).rounded(1).bg("#d4a72c"))
-    .child(div().absolute().left(57).top(5).w(4).h(12).bg("#c9ccd4"))
-    .when(caught, (el) => el.child(div().absolute().left(16).top(8 + ch / 2 - 13).px(6).py(1).rounded(3).bg("#121014cc")
-      .border_2().border_color("#ff3b4e").text_size(16).font_bold().text_color("#ff3b4e").child("CAUGHT!")
+  const small = ch < 76;
+  const W = 124;
+  const card = div().absolute().left(0).top(8).w(W).h(ch).bg(CARD_INK).shadow_lg().overflow_hidden()
+    .children(corner(22, 6, false)).children(corner(22, 6, true))
+    .child(div().absolute().left(3).top(3).w(W - 6).h(ch - 6).border_1().border_color("#f4f1ea55"))
+    .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(small ? 1 : 3)
+      .child(cutout(CARD_THEME, "YOUR BUGS", small ? 9 : 11))
+      .child(domino())
+      .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11))
+      .when(!small, (el) => el.child(div().text_size(7).font_bold().text_color("#f4f1eaaa").child("— THE PHANTOM CREW"))));
+  const dagger = [
+    div().absolute().left(W / 2 - 3).top(-9).size(6).rounded_full().bg("#d4a72c"),
+    div().absolute().left(W / 2 - 2).top(-4).w(4).h(9).bg("#3a0a10"),
+    div().absolute().left(W / 2 - 2).top(-2).w(4).h(1).bg("#8e1a28"),
+    div().absolute().left(W / 2 - 2).top(1).w(4).h(1).bg("#8e1a28"),
+    div().absolute().left(W / 2 - 9).top(5).w(18).h(3).rounded(1).bg("#d4a72c"),
+    div().absolute().left(W / 2 - 2).top(8).w(4).h(12).bg("#c9ccd4"),
+    div().absolute().left(W / 2 - 2).top(8).w(1).h(12).bg("#ffffff"),
+    div().absolute().left(W / 2 - 1).top(20).w(2).h(2).bg("#c9ccd4"),
+  ];
+  return div().absolute().left(x).top(y).w(W + 6).h(ch + 14)
+    .child(div().absolute().left(5).top(12).w(W).h(ch).bg("#8e1a28"))
+    .child(card)
+    .children(dagger)
+    .when(caught, (el) => el.child(div().absolute().left(W - 66).top(ch - 8).px(4).rounded(2).bg("#121014ee")
+      .border_2().border_color("#ff3b4e").text_size(12).font_bold().text_color("#ff3b4e").child("CAUGHT!")
       .loop("opacity", { from: 0.35, to: 1, period: 600 })));
 }
 
