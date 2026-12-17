@@ -53,6 +53,11 @@ Titles use a ransom-note cut-out style built from the Anton font.
 - **Reads your logs:** usage reads `~/.claude/projects/**/*.jsonl` and keeps a cache in
   `~/.config/herdr-app/data/phantom-stats/cache.json`. Nothing leaves your machine.
 - Prices are list prices per million tokens; your plan may bill differently.
+- **The room is wider than the strip on a normal window.** The strip is the window width minus the 280 px sidebar,
+  and the room needs about 1240 px for 3 desks, 1430 for 4, 1630 for 5 and 1820 for 6. On a window around 1500 px
+  wide the couch is cut off, and with 5 or more agents the water cooler and the last desks are off-screen (idle
+  agents walk out of view and cannot be clicked). Fold the sidebar (`cmd-b`) to gain 280 px. A 200 px strip does
+  not help: the width stays the same and the top of the room gets cropped. This is how upstream Office behaves too.
 - Images load a moment after a mod first appears: a screenshot taken right after switching can show an empty room.
 - The Office strip makes no network call: `WEATHER` is `false` in `mods/phantom-office/main.js`. Setting it to `true` sends your IP to ipapi.co and Open-Meteo.
 - `install.sh` only copies. After replacing a mod, delete its folder in `~/.config/herdr-app/mods/` first, or old files stay.

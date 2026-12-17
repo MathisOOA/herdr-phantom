@@ -24,3 +24,21 @@ test("every animation has a webp", () => {
     assert.ok(existsSync(asset(name, "webp")), `missing assets/${name}.webp`);
   }
 });
+
+// art.js imports gpui-kit (only available inside Herdr), so read the list from its source.
+const internsFromSource = () => {
+  const art = readFileSync(new URL("art.js", MOD), "utf8");
+  const body = art.match(/export const INTERNS = \[([^\]]*)\]/)[1];
+  return [...body.matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+};
+
+test("every intern animal has a right- and a left-facing png", () => {
+  const interns = internsFromSource();
+  assert.equal(interns.length, 49);
+  for (const animal of interns) {
+    for (const suffix of ["", "-l"]) {
+      const name = `i-${animal}${suffix}`;
+      assert.ok(existsSync(asset(name, "png")), `missing assets/${name}.png`);
+    }
+  }
+});
