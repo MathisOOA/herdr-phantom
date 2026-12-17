@@ -20,6 +20,7 @@ import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib
 import { stolen, plateDots } from "./lib/targets.js";
 import { withPending, boardKey } from "./pending.js";
 import { addLoot, lootToday, lootPile } from "./lib/loot.js";
+import { spread } from "./lib/wall.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
@@ -623,6 +624,34 @@ export default class Office extends View {
     };
     this.cardX = cardX;
     this.clipsAt = [];
+    // Either side of the calling card the wall is laid out by hand, pieces evenly spaced.
+    // Left, from the door to the card: a window, the WHO ARE THEY? clipping, then a picture (or
+    // the star's portrait / the video wall when there is one).
+    const doorEnd = busy[1][1], boardEnd = busy[2][1];
+    const gearW = A.w("gear-locker") * GEAR_SCALE;
+    const gearX = g.at.treasure == null ? null : g.x0 - gearW - 2 * S;
+    if (gearX != null && gearX - doorEnd > 124 && cardX - doorEnd > 140) {
+      // the window between the door and the gear locker, the clipping right over the locker
+      els.push(pane(spread(doorEnd, gearX, [120]).xs[0]));
+      const clipX = Math.round(gearX + gearW / 2 - 38);
+      this.clipsAt.push(clipX + 36);
+      els.push(this.clipping(clipX, 30, CLIPPINGS[0]));
+      // and in what's left before the card, the star's portrait, the video wall or a picture
+      const third = specials.length ? { w: 120, draw: (x) => specials.shift()(x) }
+        : { w: A.w(PICTURES[0][0]), draw: (x) => D.picture(x, 22, PICTURES[pictures++]) };
+      const rest = spread(clipX + 76, cardX - 16, [third.w], 14);
+      if (rest.kept) els.push(third.draw(rest.xs[0]));
+      busy.push([doorEnd, cardX - 16]);
+    }
+    // Right, from the heist board to the wall's end: the investigation board, then the CCTV.
+    if (W - 8 - boardEnd > 120) {
+      const right = [{ w: 104, draw: (x) => D.corkBoard(x, 12, winH, 7) },
+        { w: 96, draw: (x) => this.cctv(g, x, 14, 96, Math.min(72, winH)) }];
+      const { xs, kept } = spread(boardEnd, W - 8, right.map((p) => p.w), 6);
+      for (let i = 0; i < kept; i++) { const e = right[i].draw(xs[i]); Array.isArray(e) ? els.push(...e) : els.push(e); }
+      busy.push([boardEnd, W]);
+      cork = true;
+    }
     for (let x = 16, k = 0, side = 0; x < W - 40;) {
       const hit = busy.find(([a, b]) => x + 120 > a && x < b);
       if (hit) { x = hit[1]; continue; }
@@ -917,7 +946,6 @@ export default class Office extends View {
     const mid = gearX == null ? null : gearX + w / 2;
     const clip = mid != null && !(this.clipsAt ?? []).some((c) => Math.abs(c - mid) < 90);
     return [
-      ...(clip ? [this.clipping(mid - 38, 30, CLIPPINGS[0])] : []),
       ...(gearX == null ? [] : this.gear(g, base, gearX)),
       ...this.safe(g, this.safeHover || Date.now() < (this.safeOpen ?? 0), safeX, base),
     ];
