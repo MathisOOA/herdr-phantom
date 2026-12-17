@@ -1,9 +1,9 @@
 // Bottom chip bar: agents, model, branch, spend windows, context, stats, timer, actions.
-import { View, div } from "gpui-kit";
+import { View, div, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme, agents, focused, spaces, settings, shared, setShared, run, exec, appHome, checking, window } from "herdr";
 import { slantChip, meter, DISPLAY_FONT } from "./kit/ui.js";
-import { agentCountLabel, ctxLabel, budgetMeter, elapsed, money, singleFlight } from "./lib/chips.js";
+import { agentCountLabel, ctxLabel, budgetMeter, elapsed, money, singleFlight, planUsage } from "./lib/chips.js";
 import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor } from "./lib/voice.js";
 
 const REFRESH_MS = 60000;
@@ -11,11 +11,27 @@ const TIMER_KEY = "phantom.timer";
 const SOURCE_URL = "https://app.asana.com";
 const VOICE_KEY = "phantom.voice";
 const VOICE_MSG_MS = 6000;
+// Written by ~/.claude/statusline-usage.sh, Claude Code's status line command.
+const PLAN_FILE = '"$HOME/.cache/claude-usage.json"';
+
+/** A 16px donut: a grey track and a red arc clockwise from the top, `ratio` 0..1 of the way round. */
+function ring(t, ratio) {
+  const c = 8, r = 6, w = 2.5;
+  const paint = (path, color) => globalThis.window.paint_path(path, color).absolute().top(0).left(0).size_full();
+  const track = PathBuilder.stroke(w).move_to(c, c - r).arc_to(r, r, 0, false, true, c, c + r).arc_to(r, r, 0, false, true, c, c - r).build();
+  const box = div().relative().w(16).h(16).flex_none().child(paint(track, t.border));
+  if (!ratio || ratio <= 0) return box;
+  if (ratio >= 0.999) return box.child(paint(track, t.accent));
+  const a = ratio * 2 * Math.PI;
+  const arc = PathBuilder.stroke(w).move_to(c, c - r).arc_to(r, r, 0, ratio > 0.5, true, c + r * Math.sin(a), c - r * Math.cos(a)).build();
+  return box.child(paint(arc, t.accent));
+}
 
 export default class PhantomStatus extends View {
   init(_props, cx) {
     this.usage = null; // {summary, current}
     this.cwd = null;
+    this.planJson = null; // the status line's last rate_limits, as text
     if (checking()) return;
     this.refresh(cx);
     cx.timer.every(REFRESH_MS, (cx) => { if (window()?.visible) this.refresh(cx); });
@@ -38,6 +54,10 @@ export default class PhantomStatus extends View {
       const r = await exec("node", args, { timeout: 120000 });
       if (r.code === 0) this.usage = JSON.parse(r.stdout);
     } catch { /* keep the last numbers */ }
+    try {
+      const r = await exec("sh", ["-c", `cat ${PLAN_FILE}`], { timeout: 5000 });
+      if (r.code === 0) this.planJson = r.stdout;
+    } catch { /* keep the last reading */ }
   });
 
   // Voice dictation: one click records, the next transcribes locally and pastes into the focused terminal.
@@ -92,6 +112,7 @@ export default class PhantomStatus extends View {
     const s = this.usage?.summary;
     const budgets = settings().phantom ?? {};
     const ctx = ctxLabel(current);
+    const plan = planUsage(this.planJson, Date.now() / 1000);
     const timer = shared(TIMER_KEY);
 
     const text = (v, color = t.foreground) => div().font_family(DISPLAY_FONT).text_size(13).text_color(color).child(v);
@@ -115,6 +136,7 @@ export default class PhantomStatus extends View {
       .child(chip("st-30d", dim("30D"), text(s ? money(s.last30d.cost) : "…", t.done)))
       .child(chip("st-ctx", dim("CTX"), meter(t, ctx.ratio, 8), text(ctx.text)));
     const right = h_flex().flex_none().gap(6).items_center()
+      .child(chip("st-plan", dim(plan.window ? `PLAN ${plan.window}` : "PLAN"), ring(t, plan.ratio), text(plan.text, plan.ratio >= 0.85 ? t.accent : t.foreground)))
       .child(slantChip(t, { id: "st-stats", label: "Stats", onClick: () => run("tab.new", { mod: "phantom-stats" }) }))
       .child(slantChip(t, {
         id: "st-timer",

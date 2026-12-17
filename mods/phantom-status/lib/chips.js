@@ -49,3 +49,22 @@ export function singleFlight(task) {
   };
   return run;
 }
+
+/**
+ * The plan's usage from the file Claude Code's status line writes
+ * ({ rate_limits: { five_hour|seven_day: { used_percentage, resets_at } } }), at `nowSec` (Unix seconds):
+ * the fuller of the two windows, named "5H" or "7D". A window past its reset counts as empty;
+ * no file or no window reads as "—".
+ */
+export function planUsage(json, nowSec) {
+  let limits;
+  try { limits = JSON.parse(json ?? "null")?.rate_limits; } catch { limits = null; }
+  let best = { text: "—", ratio: null, window: null };
+  for (const [key, window] of [["five_hour", "5H"], ["seven_day", "7D"]]) {
+    const w = limits?.[key];
+    if (!w || typeof w.used_percentage !== "number") continue;
+    const pct = w.resets_at && w.resets_at <= nowSec ? 0 : Math.max(0, Math.min(100, w.used_percentage));
+    if (best.ratio === null || pct / 100 > best.ratio) best = { text: `${Math.round(pct)}%`, ratio: pct / 100, window };
+  }
+  return best;
+}
