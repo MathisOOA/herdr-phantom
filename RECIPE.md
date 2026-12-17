@@ -58,8 +58,10 @@ Titles use a ransom-note cut-out style built from the Anton font.
 - **Reads your logs:** usage reads `~/.claude/projects/**/*.jsonl` and keeps a cache in
   `~/.config/herdr-app/data/phantom-stats/cache.json`. Nothing leaves your machine.
 - **Voice stays local.** Audio and text never leave the machine. State lives in
-  `~/.config/herdr-app/data/phantom-voice/` (the Whisper model `ggml-small.bin`, a pid file, and the wav, which is
-  deleted after transcribing). The text clipboard is overwritten for about a second and restored; an image in the
+  `~/.config/herdr-app/data/phantom-voice/` (the Whisper model `ggml-small.bin`, a pid file, a lock folder while
+  transcribing, `clip.prev` holding your previous text clipboard until it is put back (readable only by you), and
+  the wav, which is deleted after transcribing). If no terminal is focused when the text is pasted, it goes nowhere
+  and your old clipboard comes back. The button's state is re-read from `voice.sh status` whenever the status bar loads. The text clipboard is overwritten for about a second and restored; an image in the
   clipboard is lost. The mic is device `:0` (override with `VOICE_MIC`); if the wrong input is used, list devices
   with `ffmpeg -f avfoundation -list_devices true -i ""`.
 - Prices are list prices per million tokens; your plan may bill differently.

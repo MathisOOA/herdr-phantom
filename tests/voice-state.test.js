@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor } from "../mods/phantom-status/lib/voice.js";
+import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor, reconcile } from "../mods/phantom-status/lib/voice.js";
 
 test("nextAction starts when idle, stops when recording, ignores everything else", () => {
   assert.equal(nextAction(IDLE), "start");
@@ -20,4 +20,13 @@ test("messageFor maps each script exit code to the text the button shows", () =>
   assert.equal(messageFor(6), "Still transcribing");
   assert.equal(messageFor(99), "Voice failed");
   assert.equal(messageFor(null), "Voice failed");
+});
+
+test("reconcile trusts what voice.sh reports over a saved state, so a restart never leaves the button stuck", () => {
+  assert.equal(reconcile("transcribing", "idle"), IDLE);
+  assert.equal(reconcile("recording", "idle"), IDLE);
+  assert.equal(reconcile("idle", "recording"), RECORDING);
+  assert.equal(reconcile(null, "transcribing"), TRANSCRIBING);
+  assert.equal(reconcile("recording", "garbage"), IDLE);
+  assert.equal(reconcile(undefined, ""), IDLE);
 });

@@ -4,7 +4,7 @@ import { h_flex } from "gpui-base";
 import { theme, agents, focused, spaces, settings, shared, setShared, run, exec, appHome, checking, window } from "herdr";
 import { slantChip, meter, DISPLAY_FONT } from "./kit/ui.js";
 import { agentCountLabel, ctxLabel, budgetMeter, elapsed, money, singleFlight, planUsage } from "./lib/chips.js";
-import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor } from "./lib/voice.js";
+import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor, reconcile } from "./lib/voice.js";
 
 const REFRESH_MS = 60000;
 const TIMER_KEY = "phantom.timer";
@@ -33,6 +33,14 @@ export default class PhantomStatus extends View {
     this.cwd = null;
     this.planJson = null; // the status line's last rate_limits, as text
     if (checking()) return;
+    // The saved voice state may outlive the work (Herdr quit mid-transcription): trust voice.sh instead.
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec("sh", [`${appHome()}/mods/phantom-status/bin/voice.sh`, "status"], { timeout: 5000 });
+        setShared(VOICE_KEY, reconcile(shared(VOICE_KEY), r.stdout.trim()));
+      } catch { setShared(VOICE_KEY, IDLE); }
+      cx.notify();
+    });
     this.refresh(cx);
     cx.timer.every(REFRESH_MS, (cx) => { if (window()?.visible) this.refresh(cx); });
   }
@@ -86,7 +94,7 @@ export default class PhantomStatus extends View {
           cx.notify();
           const r = await exec("sh", [script, "stop"], { timeout: 120000 });
           if (r.code === 0) {
-            try { await run("terminal.paste", {}); } catch { this.say(cx, "Paste failed"); }
+            run("terminal.paste", {}); // returns at once; with no terminal focused the text goes nowhere
             await exec("sh", ["-c", 'sleep 0.6; exec sh "$0" restore', script], { timeout: 10000 });
           } else this.say(cx, messageFor(r.code));
           if (r.code !== 6) setShared(VOICE_KEY, IDLE);
