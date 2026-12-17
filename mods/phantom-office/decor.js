@@ -163,18 +163,19 @@ function domino() {
   return div().relative().w(68).h(34).flex_none().child(A.still("emblem-mask", 0, 34, 2));
 }
 
-// The card's other face: one big ransom-note scrap, "?" violet or "!" red, over what it means.
-const SIGNALS = { "?": { scrap: "#7c4ddb", label: "NEED INTEL" }, "!": { scrap: "#d01e2c", label: "CORNERED" } };
+// The card's other face: a big "?" in violet or "!" in red, no scrap behind it, over what it
+// means, both sized to sit inside the card's inner frame whatever the card's height.
+const SIGNALS = { "?": { color: "#b07cff", label: "NEED INTEL" }, "!": { color: "#ff3b4e", label: "CORNERED" } };
 function signalFace(signal, W, ch, small) {
-  const { scrap, label } = SIGNALS[signal];
-  const big = small ? 30 : 42;
+  const { color, label } = SIGNALS[signal];
+  const labelSize = small ? 8 : 9;
+  const big = Math.max(18, Math.min(48, ch - 30)); // the glyph's line, leaving the label and the frame room
   return div().absolute().left(0).top(0).size_full().bg(CARD_INK)
     .children(corner(22, 6, false)).children(corner(22, 6, true))
     .child(div().absolute().left(3).top(3).w(W - 6).h(ch - 6).border_1().border_color("#f4f1ea55"))
-    .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(2)
-      .child(div().px(8).bg(scrap).border(1).border_color("#000000").font_family(DISPLAY_FONT).text_size(big)
-        .text_color("#ffffff").child(signal))
-      .child(cutout(CARD_THEME, label, small ? 8 : 9)))
+    .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(1)
+      .child(div().h(big).line_height(1).font_family(DISPLAY_FONT).text_size(big).text_color(color).child(signal))
+      .child(cutout(CARD_THEME, label, labelSize)))
     .loop("opacity", { from: 0, to: 1, period: 2400 });
 }
 
