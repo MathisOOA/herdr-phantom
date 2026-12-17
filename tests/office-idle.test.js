@@ -36,3 +36,15 @@ test("no cat play when the cat is off limits", () => {
   for (let s = 1; s < fixture.stints; s++)
     assert.ok(!Object.values(idlePlan(fixture.idle, s * STINT_MS + 5, { cat: false })).includes("cat"));
 });
+
+test("the safe and the gear locker take one visitor each, and someone gets to them", () => {
+  const fixture = { idle: crew(12, 0), stints: 40, maxEach: 1 };
+  const seen = new Set();
+  for (let s = 1; s < fixture.stints; s++) {
+    const plan = Object.values(idlePlan(fixture.idle, s * STINT_MS + 5));
+    for (const p of plan) seen.add(p);
+    assert.ok(plan.filter((p) => p === "safe").length <= fixture.maxEach);
+    assert.ok(plan.filter((p) => p === "gear").length <= fixture.maxEach);
+  }
+  assert.ok(seen.has("safe") && seen.has("gear"), [...seen].join(","));
+});

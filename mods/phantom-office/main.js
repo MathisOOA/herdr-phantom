@@ -38,7 +38,10 @@ const GRAD_BOW = 2500;
 const COUCH_SEATS = 2;
 // Spots where people stand on the floor, and how far apart (sprite px) they keep there; the cat
 // keeps as far from anyone, so it never sits in front of them.
-const STANDING = new Set(["cooler", "pizza", "bar", "board", "cat"]);
+const STANDING = new Set(["cooler", "pizza", "bar", "board", "cat", "safe", "gear"]);
+// A visit to the safe, in ms: work the dial, the door swings open on the haul, a look and a
+// reaction, then it shuts; over again while they stay.
+const SAFE_CYCLE = 12000, SAFE_OPENS = 3000, SAFE_SHUTS = 9000;
 const CROWD_GAP = 28; // a thief is about this wide
 const CAT_CLEAR = 30; // half a thief and half the cat
 const MIN_DESKS = T.MIN_SEATS;
@@ -46,6 +49,7 @@ const DAY = 86400000;
 const CHAT = ["…", "☕", "next target?", "🎭", "showtime", "clean job", "brb", "stay low", "🗝️", "curry?", "no trace", "hmm"];
 const PIZZA_CHAT = ["🍕", "nom", "pizza!", "🍕", "best day", "nom nom"];
 const BAR_CHAT = ["🍸", "cheers", "one more?", "☕", "on the house", "🥃", "to the crew"];
+const GEAR_CHAT = ["🔧", "hmm…", "grappling hook…", "we need rope", "🧰", "where's my lockpick?"];
 const CAT_CHAT = ["here kitty", "♥", "who's a good cat", "pspsps", "♥"];
 const CODE = ["#7fd1b9", "#f2b866", "#9aa8ff", "#e88fb0"];
 const CONFETTI = ["#e05252", "#e0b43d", "#58b368", "#3d8be0", "#9b6bdc", "#e05c8c"];
@@ -502,6 +506,26 @@ export default class Office extends View {
     barflies.forEach((a, k) => {
       place[a.address] = { spot: "bar", x: g.zoneX + (14 + k * CROWD_GAP) * S, y: g.floorY, face: k % 2 ? -1 : 1 };
     });
+    // At the safe: beside it, working the dial, then a look at the haul (see SAFE_CYCLE).
+    const safeVisitor = idle.find((a) => plan[a.address] === "safe" && free(a));
+    const safeX = g.at.treasure ?? g.doorX + A.w("door") + 40 * S;
+    if (safeVisitor) {
+      place[safeVisitor.address] = { spot: "safe", x: safeX + 38 * S, y: g.floorY, face: -1 };
+      const t = Date.now() % SAFE_CYCLE;
+      this.safeVisitOpen = t >= SAFE_OPENS && t < SAFE_SHUTS;
+      this.safePhase = t < SAFE_OPENS ? "dial" : t < SAFE_SHUTS ? "look" : "shut";
+      if (!this.safeTick) {
+        this.safeTick = true;
+        const next = t < SAFE_OPENS ? SAFE_OPENS - t : t < SAFE_SHUTS ? SAFE_SHUTS - t : SAFE_CYCLE - t;
+        cx.timer.after(next + 30, (cx) => { this.safeTick = false; cx.notify(); });
+      }
+    } else this.safeVisitOpen = false;
+    // At the gear locker: in front of it, going through the kit.
+    const gearVisitor = idle.find((a) => plan[a.address] === "gear" && free(a));
+    if (gearVisitor && g.at.treasure != null) {
+      const gearW = A.w("gear-locker") * GEAR_SCALE;
+      place[gearVisitor.address] = { spot: "gear", x: g.x0 - gearW / 2 - 2 * S, y: g.floorY, face: 1 };
+    }
     // Playing with the cat by the cat tree (past the couch if there's no tree); the cat comes over.
     if (player) {
       const px = g.at.tree != null ? g.at.tree - 6 * S : g.couchX + A.w("couch-lavender") + 12 * S;
@@ -985,7 +1009,7 @@ export default class Office extends View {
       shade(g.at.plantR + plant / 2, base - S, plant + 4 * S, 6 * S),
       A.still("monstera", g.at.plantR, base),
       ...(gearX == null ? [] : this.gear(g, base, gearX)),
-      ...this.safe(g, this.safeHover || Date.now() < (this.safeOpen ?? 0), safeX, base),
+      ...this.safe(g, this.safeHover || this.safeVisitOpen || Date.now() < (this.safeOpen ?? 0), safeX, base),
     ];
   }
 
@@ -1310,9 +1334,11 @@ export default class Office extends View {
     const side = face < 0 ? "-l" : "";
     const chatting = at.spot === "cooler" || at.spot === "pizza" || at.spot === "board" || at.spot === "bar";
     const playing = at.spot === "cat";
+    const atSafe = at.spot === "safe", atGear = at.spot === "gear";
     // Behind the table there's no chair to type in: they lean over their laptop, bobbing.
     const behind = kind === "behind" && !walking;
     const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap" : playing ? "cheer"
+      : atSafe ? (this.safePhase === "look" ? "cheer" : "help") : atGear ? "help"
       : st === "done" ? "cheer" : st === "blocked" ? "help" : sits(st) ? (behind ? "lean" : `type${side}`) : "help";
     // Typing is a seated pose: up on the chair's seat, feet dangling.
     const lift = doing.startsWith("type") ? A.CHAIR.rise * S : 0;
@@ -1339,6 +1365,9 @@ export default class Office extends View {
     else if (napping) bubble = this.bubble(top, "#8b78d6").frames(["z", "zZ", "zZz", "zZ"], 900);
     else if (at.spot === "bar") bubble = this.bubble(top, "#7a2a36").frames(rotate(BAR_CHAT, pal % BAR_CHAT.length), 2600 + (pal % 900));
     else if (playing) bubble = this.bubble(top, "#c0507a").frames(rotate(CAT_CHAT, pal % CAT_CHAT.length), 2200);
+    else if (atSafe) bubble = this.safePhase === "look" ? this.bubble(top, "#b8860b").frames(["✨", "nice haul!", "💰"], 2000)
+      : this.bubble(top, "#5b4a5e").child(this.safePhase === "dial" ? "click… click…" : "🔒");
+    else if (atGear) bubble = this.bubble(top, "#5b4a5e").frames(rotate(GEAR_CHAT, pal % GEAR_CHAT.length), 2400);
     else if (this.asking?.has(a.address)) bubble = this.bubble(top, "#7c4ddb").child("?").loop("opacity", { from: 0.6, to: 1, period: 900 });
     else if (alarmed) bubble = this.bubble(top, "#e05252").child("HELP!!").loop("opacity", { from: 0.5, to: 1, period: 400 });
     else if (st === "blocked") bubble = this.bubble(top, "#e05252").child("!").loop("opacity", { from: 0.5, to: 1, period: 700 });
