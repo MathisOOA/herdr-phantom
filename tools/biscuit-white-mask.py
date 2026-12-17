@@ -67,11 +67,20 @@ def restyle(small):
     for y in range(min(top + 3, H)):  # hair first, so the mask never takes a hair pixel
         for x in range(W):
             if px[x, y][3] >= 200 and is_hair(px[x, y]): px[x, y] = ramp(HAIR, px[x, y], 25, 150)
-    for y in range(top, bottom + 1):  # then the mask: solid over the eyes, shaded top to bottom
+    INK = (17, 12, 16, 255)
+    for y in range(top, bottom + 1):  # then the mask: cream over the eyes, a touch of shade towards the bottom
         shade = MASK[3] if y == top else MASK[2] if y < bottom else MASK[1]
         shade = tuple(int(shade[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
-        for x in range(max(0, x0 + 1), min(W, x1)):  # every opaque pixel between the band's ends, pupils included
-            if orig[x, y][3] >= 200: px[x, y] = shade
+        for x in range(max(0, x0 + 1), min(W, x1)):
+            c = orig[x, y]
+            if c[3] < 200: continue
+            if is_hair(c) and lum(c) >= 55 and (x < x0 + 4 or x > x1 - 4): continue  # hair at the head's sides stays on top
+            if (x in (x0 + 1, x1 - 1)) and y in (top, bottom): continue  # rounded ends
+            px[x, y] = shade
+    for y in (top - 1, bottom + 1):  # a dark edge above and below, so it reads as a mask and not a sticker
+        if 0 <= y < H:
+            for x in range(max(0, x0 + 2), min(W, x1 - 1)):
+                if orig[x, y][3] >= 200 and not (is_hair(orig[x, y]) and lum(orig[x, y]) >= 55): px[x, y] = INK
     return small
 
 def main(src, dst):
