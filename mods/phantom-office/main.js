@@ -1434,7 +1434,8 @@ export default class Office extends View {
       : atSafe ? (this.safePhase === "look" ? "cheer" : "help") : atGear ? "help"
       : st === "done" ? "cheer" : st === "blocked" ? "help" : sits(st) ? (behind ? "lean" : `type${side}`) : "help";
     // Typing is a seated pose: up on the chair's seat, feet dangling.
-    const lift = doing.startsWith("type") ? A.CHAIR.rise * S : 0;
+    const lift = (doing.startsWith("type") ? A.CHAIR.rise * S : 0)
+      + (doing.startsWith("type") || doing === "lean" ? (A.HEADROOM[who] ?? 0) * S : 0);
     let body = A.actor(who, doing);
     if (doing === "lean" && st === "working") body = div().absolute().size_full().child(body).loop("top", { from: 0, to: S, period: 260 + (A.hashOf(a.address) % 120) });
     if (lift) body = div().absolute().left(0).top(-lift).size_full().child(body);
