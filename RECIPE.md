@@ -12,7 +12,8 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   curtains and windows onto the city across the alley (lit windows, a flickering neon sign). Every agent is a chibi
   thief in a domino mask, a long coat in their own colour (crimson, black, navy, plum, leather, forest; hoods
   included) and red gloves. Jazz is the crew's cat burglar instead: a fitted scarlet catsuit, the red mask, cat ears dark
-  like the hair with a red rim and a pink inside, black gloves and a curled tail (`CATS` in `tools/thief-sprites.py`). Ribbit keeps her frog-shaped hood, but plain and in a green so dark it reads black, with dark brown hair and the red mask (`FROGS`). Biscuit is the crew's leader: a white domino mask, near-black hair, a black outfit and red gloves
+  like the hair with a red rim and a pink inside, black gloves, a curled tail (`CATS` in `tools/thief-sprites.py`) and hair to the shoulders
+  (`tools/long-hair-jazz.py`, run on the originals before `thief-sprites.py`). Ribbit keeps her frog-shaped hood, but plain and in a green so dark it reads black, with dark brown hair and the red mask (`FROGS`). Biscuit is the crew's leader: a white domino mask, near-black hair, a black outfit and red gloves
   (`tools/biscuit-white-mask.py`; not the rider look, which was dropped on purpose). The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (black, in a red frame like the calling card: on the
   job, stolen, cornered, laying low), the crew's calling card pinned to the wall over a red card (red pixel corners, the crew's emblem, a red
   pixel-art masquerade mask (`tools/emblem.py`), between ransom-note letters, "YOUR BUGS ARE OURS"; a CAUGHT! stamp

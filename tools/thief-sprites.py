@@ -33,6 +33,8 @@ EAR_INNER = "#f07a8c"
 OUTLINE = (23, 14, 18, 255)
 # The cat burglar: a catsuit instead of a coat, cat ears, black gloves and a tail.
 CATS = {"jazz"}
+# Hair that falls below the chin (tools/long-hair-jazz.py): these browns stay hair, not catsuit.
+HAIR_KEPT = {"jazz": {(0x2e, 0x1f, 0x2a), (0x46, 0x29, 0x29), (0x53, 0x33, 0x2e), (0x64, 0x41, 0x39)}}
 # The rider: a black leather riding jacket with a silver zip and studded shoulders, studded
 # gloves, a steel visor for a mask, and no white collar.
 RIDERS = {"biscuit"}
@@ -306,7 +308,7 @@ def dress(small, who, cuts, coat_colors, anim="", placed=None):
             c = px[x, y]
             if c[3] < 128: continue
             rgb = c[:3]
-            if is_outline(rgb) or (keep_red and is_red(rgb)): continue
+            if is_outline(rgb) or (keep_red and is_red(rgb)) or rgb in HAIR_KEPT.get(who, ()): continue
             skin = is_skin(rgb, base)
             if y > chin + 1 and skin:
                 o[x, y] = (*hexrgb(gloves[min(3, ramp_index(lum(rgb), [70, 120, 175]))]), 255)
