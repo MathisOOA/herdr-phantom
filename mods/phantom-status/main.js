@@ -4,10 +4,13 @@ import { h_flex } from "gpui-base";
 import { theme, agents, focused, spaces, settings, shared, setShared, run, exec, appHome, checking, window } from "herdr";
 import { slantChip, meter, DISPLAY_FONT } from "./kit/ui.js";
 import { agentCountLabel, ctxLabel, budgetMeter, elapsed, money, singleFlight } from "./lib/chips.js";
+import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor } from "./lib/voice.js";
 
 const REFRESH_MS = 60000;
 const TIMER_KEY = "phantom.timer";
 const SOURCE_URL = "https://app.asana.com";
+const VOICE_KEY = "phantom.voice";
+const VOICE_MSG_MS = 6000;
 
 export default class PhantomStatus extends View {
   init(_props, cx) {
@@ -37,7 +40,47 @@ export default class PhantomStatus extends View {
     } catch { /* keep the last numbers */ }
   });
 
+  // Voice dictation: one click records, the next transcribes locally and pastes into the focused terminal.
+  say(cx, msg) {
+    if (!msg) return;
+    this.voiceMsg = msg;
+    const mine = msg;
+    cx.spawn(async (cx) => {
+      await exec("sleep", [String(VOICE_MSG_MS / 1000)], { timeout: 15000 });
+      if (this.voiceMsg === mine) { this.voiceMsg = null; cx.notify(); }
+    });
+  }
+
+  voiceClick() {
+    const action = nextAction(shared(VOICE_KEY) ?? IDLE);
+    if (action === "ignore") return;
+    this.voiceMsg = null;
+    const script = `${appHome()}/mods/phantom-status/bin/voice.sh`;
+    this.cx.spawn(async (cx) => {
+      try {
+        if (action === "start") {
+          const r = await exec("sh", [script, "start"], { timeout: 15000 });
+          if (r.code === 0) setShared(VOICE_KEY, RECORDING); else this.say(cx, messageFor(r.code));
+        } else {
+          setShared(VOICE_KEY, TRANSCRIBING);
+          cx.notify();
+          const r = await exec("sh", [script, "stop"], { timeout: 120000 });
+          if (r.code === 0) {
+            try { await run("terminal.paste", {}); } catch { this.say(cx, "Paste failed"); }
+            await exec("sh", ["-c", 'sleep 0.6; exec sh "$0" restore', script], { timeout: 10000 });
+          } else this.say(cx, messageFor(r.code));
+          if (r.code !== 6) setShared(VOICE_KEY, IDLE);
+        }
+      } catch {
+        this.say(cx, messageFor(-1));
+        setShared(VOICE_KEY, IDLE);
+      }
+      cx.notify();
+    });
+  }
+
   render(cx) {
+    this.cx = cx;
     const t = theme();
     const f = focused();
     if (!checking() && (f?.cwd ?? null) !== this.cwd) this.refresh(cx);
@@ -58,6 +101,11 @@ export default class PhantomStatus extends View {
       .bg(t.accent).text_color(t.accent_foreground).font_family(DISPLAY_FONT).text_size(14)
       .hover((st) => st.bg("#ff2a31")).child(glyph).on_click(onClick);
 
+    const voice = shared(VOICE_KEY) ?? IDLE;
+    const mic = square("st-voice", voice === TRANSCRIBING ? "…" : voice === RECORDING ? "■" : "●", () => this.voiceClick())
+      .when(voice === RECORDING, (e) => e.bg(t.foreground).text_color("#ff2a31").loop("opacity", { from: 0.45, to: 1, period: 900 }))
+      .when(voice === TRANSCRIBING, (e) => e.bg(t.surface).text_color(t.dim));
+
     const left = h_flex().flex_1().min_w(0).gap(6).items_center().overflow_hidden()
       .child(chip("st-agents", dim("AGENTS"), text(agentCountLabel(all))))
       .child(chip("st-model", dim("MODEL"), text(current?.model?.replace(/^claude-/, "") ?? "—")))
@@ -74,6 +122,8 @@ export default class PhantomStatus extends View {
         active: !!timer,
         onClick: () => { if (timer) setShared(TIMER_KEY, null); },
       }))
+      .when(!!this.voiceMsg, (e) => e.child(chip("st-voice-msg", div().max_w(300).truncate().text_size(12).text_color("#ff2a31").child(this.voiceMsg))))
+      .child(mic)
       .child(square("st-palette", "⌘", () => run("app.palette", {})))
       .child(square("st-files", "F", () => { run("layout.select", { stack: "panel-body", child: "files" }); run("layout.show", { id: "panel" }); }))
       .child(square("st-changes", "±", () => { run("layout.select", { stack: "panel-body", child: "changes" }); run("layout.show", { id: "panel" }); }))

@@ -15,7 +15,7 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   pastel on purpose, against the black and red frame. Full behaviour: github.com/DustyPolk/herdr-office RECIPE.md.
 - **Work area:** the terminal pane with a 2 px red focus ring, and Files/Changes on the right.
 - **Status bar (44 px):** chips for agents, model, branch, 5-hour, 7-day and 30-day spend,
-  and context use; then Stats, the task timer, and red buttons for the palette, Files,
+  and context use; then Stats, the task timer, and red buttons for voice dictation (`●`), the palette, Files,
   Changes and opening the task in Asana.
 - **HEIST REPORT (palette: "Phantom: heist report", or the Stats chip):** a tab with your Claude Code spend over 30
   days, the most expensive days, how you work, and a per-model and per-project table.
@@ -27,6 +27,10 @@ Titles use a ransom-note cut-out style built from the Anton font.
 - Clicking a coworker or their desk focuses that agent's terminal.
 - Targets refresh every 5 minutes (or with the ↻ button / "Phantom: refresh targets"),
   and show the last good list when offline.
+- **Voice dictation.** Click `●` to record (the button turns white and pulses red, `■`). Click again: it shows `…`
+  while Whisper transcribes, then pastes the text into the focused terminal without pressing Enter. Problems show
+  as a short red message next to the button for 6 seconds (no speech heard, model missing, microphone refused,
+  still transcribing). Recording ends by itself after 120 s; the next click still transcribes it.
 - The timer is shared: start it on a task card and the status bar shows the running time.
 - Usage numbers come from your local Claude Code logs, priced with `bin/prices.json`, and are
   read incrementally (first run ~2 s, then ~0.1 s), every 60 s and when the folder changes.
@@ -41,7 +45,7 @@ Titles use a ransom-note cut-out style built from the Anton font.
 | Shared UI kit (cut-out, slant chips, meters, Anton) | `mods/phantom-kit/` (copied into each mod's `kit/` by `install.sh`) |
 | Targets | `mods/phantom-tasks/` (`sources/asana.js`, `lib/tasks.js`) |
 | Office strip | `mods/phantom-office/` (`main.js`, `art.js`, `decor.js`, `sprites.js`, `assets/`; copied from DustyPolk's Office, MIT, see its `LICENSE`) |
-| Status bar | `mods/phantom-status/` |
+| Status bar | `mods/phantom-status/` (`lib/voice.js` is the mic button's logic, `bin/voice.sh` does the recording) |
 | Heist report | `mods/phantom-stats/` (`bin/usage.mjs`, `lib/usage.js`) |
 
 ## Watch out
@@ -49,9 +53,15 @@ Titles use a ransom-note cut-out style built from the Anton font.
 - **Network:** TARGETS calls the Asana API with your personal access token. The token lives in
   `mods/phantom-tasks/config.local.json`, which is git-ignored. Never commit it.
 - **Runs programs:** the status bar and report run `node` (the usage script); the Asana button
-  runs `open` with the task's URL. The Office strip runs no programs.
+  runs `open` with the task's URL. Voice dictation runs `sh bin/voice.sh`, which runs `ffmpeg` (microphone),
+  `whisper-cli`, `pbcopy` and `pbpaste`. The Office strip runs no programs.
 - **Reads your logs:** usage reads `~/.claude/projects/**/*.jsonl` and keeps a cache in
   `~/.config/herdr-app/data/phantom-stats/cache.json`. Nothing leaves your machine.
+- **Voice stays local.** Audio and text never leave the machine. State lives in
+  `~/.config/herdr-app/data/phantom-voice/` (the Whisper model `ggml-small.bin`, a pid file, and the wav, which is
+  deleted after transcribing). The text clipboard is overwritten for about a second and restored; an image in the
+  clipboard is lost. The mic is device `:0` (override with `VOICE_MIC`); if the wrong input is used, list devices
+  with `ffmpeg -f avfoundation -list_devices true -i ""`.
 - Prices are list prices per million tokens; your plan may bill differently.
 - **The room is wider than the strip on a normal window.** The strip is the window width minus the 280 px sidebar,
   and the room needs about 1240 px for 3 desks, 1430 for 4, 1630 for 5 and 1820 for 6. On a window around 1500 px

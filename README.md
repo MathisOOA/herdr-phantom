@@ -30,6 +30,22 @@ Fill in `token` (an Asana personal access token from the Asana developer console
 `estimateField` and `priorityField` name optional custom fields. The file is git-ignored;
 keep the token out of commits and chat.
 
+## Voice dictation
+
+A `●` button in the status bar: click to record, click again to transcribe and paste the text into the
+focused agent's terminal (it does not press Enter). Everything runs on your Mac, nothing is uploaded.
+
+```sh
+brew install whisper-cpp          # also needs ffmpeg
+mkdir -p ~/.config/herdr-app/data/phantom-voice
+curl -L -o ~/.config/herdr-app/data/phantom-voice/ggml-small.bin \
+  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin    # 487 MB
+```
+
+The first click makes macOS ask for microphone access for Herdr. The transcript goes through your clipboard
+for a moment and the previous text clipboard content is put back afterwards (images in the clipboard are not
+kept). Recording stops by itself after 120 s. The language is detected automatically.
+
 ## Spending budgets
 
 In Herdr settings, add `"phantom": { "budget5h": 50, "budget7d": 400 }` (dollars) to show
