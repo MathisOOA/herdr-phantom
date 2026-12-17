@@ -184,6 +184,7 @@ export default class PhantomStatus extends View {
       .child(square("st-palette", "⌘", () => run("app.palette", {})))
       .child(square("st-files", "F", () => { run("layout.select", { stack: "panel-body", child: "files" }); run("layout.show", { id: "panel" }); }))
       .child(square("st-changes", "±", () => { run("layout.select", { stack: "panel-body", child: "changes" }); run("layout.show", { id: "panel" }); }))
+      .child(square("st-sessions", "S", () => { run("layout.select", { stack: "panel-body", child: "sessions" }); run("layout.show", { id: "panel" }); }))
       .child(square("st-source", "★", () => { exec("open", [SOURCE_URL]); }));
     return h_flex().id("phantom-status").size_full().px(10).gap(10).items_center().bg(t.chrome).text_color(t.foreground)
       .child(left).child(right);

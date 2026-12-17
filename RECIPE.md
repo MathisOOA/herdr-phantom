@@ -29,10 +29,14 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   minutes; a blocked agent waves with a "!" bubble (alarm after 5 minutes); a finished one jumps in confetti.
   Sub-agents are tiny animals in neckties, remote agents join on a video-call screen, and a cat roams.
   Full behaviour: github.com/DustyPolk/herdr-office RECIPE.md.
-- **Work area:** the terminal pane with a 2 px red focus ring, and Files/Changes on the right.
+- **Work area:** the terminal pane with a 2 px red focus ring, and Files/Changes/Sessions on the right.
+- **SESSIONS (the `S` button, bottom right):** Claude Desktop's sidebar in the hideout's colours. Each space is a
+  folder, its agents the sessions in it, with their state on the right (spinner, red cross when blocked, violet ? when
+  asking you a question, green check when done, a blue dot until you look) and a branch mark off the main branch; the
+  helpers they started nest under them. Click to go there; chevrons fold; + on a folder starts a new Claude session.
 - **Status bar (44 px):** chips for agents, model, branch, 5-hour, 7-day and 30-day spend,
   and context use; then Stats, the task timer, and red buttons for voice dictation (`●`), the palette, Files,
-  Changes and opening the task in Asana.
+  Changes, Sessions and opening the task in Asana.
 - **HEIST REPORT (palette: "Phantom: heist report", or the Stats chip):** a tab with your Claude Code spend over 30
   days, the most expensive days, how you work, and a per-model and per-project table.
 

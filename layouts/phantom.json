@@ -425,6 +425,13 @@
                               "bare": true
                             }
                           }
+                        },
+                        {
+                          "id": "sessions",
+                          "type": "block",
+                          "content": {
+                            "mod": "phantom-sessions"
+                          }
                         }
                       ]
                     }
