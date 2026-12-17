@@ -2,7 +2,8 @@
 
 The office draws one thief per agent. The crew is original, masked students turned thieves:
 
-- **Ace**, the ringleader: messy black hair, red-and-gold masquerade mask, blazer with a red-lined collar.
+- **Ace**, the ringleader: spiky black hair, angular red mask with gold horns, long red-lined coat over a
+  double-breasted red vest, black gloves with gold cuffs. He leaps, coat flying, when a mission is done.
 - **Brute**, the bruiser: spiky silver hair, iron jaw-guard, leather jacket, gold chain.
 - **Wren**, the phantom lady: long violet hair, white feathered mask, navy uniform, short red cape.
 - **Bolt**, the hacker: teal hood, gold headphones, glowing green visor.

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Draws the Phantom Heist crew as 64x64 pixel-art SVGs (32x32 grid, 2px cells, black outline).
 // The crew is original, in a stylish "masked student by day, thief by night" spirit:
-//   Ace   – the ringleader: messy black hair, red-and-gold masquerade mask, black blazer with a
-//           red-lined high collar, white shirt, black tie.
+//   Ace   – the ringleader: spiky black hair, angular red mask with gold horns, long flaring coat
+//           lined in red, double-breasted red vest, black gloves with gold cuffs; leaps when done.
 //   Brute – the bruiser: spiky silver hair, iron jaw-guard, brown leather jacket, gold chain.
 //   Wren  – the phantom lady: long violet hair, white feathered mask, navy uniform, short red cape.
 //   Bolt  – the hacker: teal hood with gold headphones, glowing green visor, black face scarf.
@@ -71,16 +71,86 @@ function arms(R, P, c, pose) {
 // ---- the crew ----------------------------------------------------------------------------
 const CREW = {
   ace: {
-    colors: { skin: "#ecc9a3", skinShade: "#c99a74", coat: "#2e2e3a", coatShade: "#1f1f29", shirt: PAPER, tie: INK,
-      pants: "#26262e", shoes: DARK_RED, glove: INK, tails: true },
-    under(R) { R(9, 4, 2, 6, INK); R(21, 4, 2, 5, INK); },
-    over(R, P) {
-      R(10, 2, 12, 3, INK); R(11, 5, 4, 2, INK); R(16, 5, 2, 1, INK); R(19, 5, 3, 2, INK); // messy hair
-      P(12, 1, INK); P(15, 0, INK); P(15, 1, INK); P(19, 1, INK); P(9, 3, INK); P(22, 3, INK);
-      R(8, 12, 3, 5, RED); R(21, 12, 3, 5, RED); P(8, 12, "#2e2e3a"); P(23, 12, "#1f1f29"); // high red-lined collar
-      R(10, 7, 12, 3, RED); R(11, 7, 10, 1, GOLD); P(9, 6, GOLD); P(22, 6, GOLD); P(10, 10, DARK_RED); P(21, 10, DARK_RED);
-      P(13, 8, GOLD); P(18, 8, GOLD); P(14, 8, INK); P(17, 8, INK); // glowing eyes
-      P(15, 12, "#b0806a"); P(16, 12, "#b0806a");
+    outline: "#7a0f15", // a dark-red glow so the black coat reads on a black desk
+    // Fully custom: long flaring coat, spiky hair, angular mask, a leaping "done" pose.
+    draw(R, P, pose) {
+      const COAT = "#33334a", COAT_S = "#222234", COAT_HI = "#52527a", VEST = "#5a0d12", BOOT = "#3a0a0e", PANTS = "#1b1b22";
+      const SKIN = "#ecc9a3", SKIN_S = "#c99a74", HAIR_HI = "#3c3c5c";
+      const leap = pose === "done";
+
+      // coat tails, behind everything
+      if (leap) { // flying out wide
+        for (let y = 15; y <= 28; y++) {
+          const l = Math.max(0, 9 - Math.floor((y - 15) * 0.75)), r = Math.min(31, 22 + Math.floor((y - 15) * 0.75));
+          R(l, y, 10 - l, 1, COAT); P(l, y, RED);
+          R(22, y, r - 21, 1, COAT_S); P(r, y, RED);
+        }
+      } else { // hanging long, red lining showing inside
+        for (let y = 20; y <= 30; y++) {
+          const k = y - 20, l = 9 - Math.floor(k * 0.4), r = 22 + Math.floor(k * 0.3);
+          R(l, y, 11 - l, 1, COAT); P(10, y, RED);
+          R(21, y, r - 20, 1, COAT_S); P(21, y, RED);
+        }
+        P(5, 30, null); P(25, 30, null);
+      }
+
+      // head
+      R(11, 4, 10, 10, SKIN);
+      for (const [x, y] of [[11, 4], [20, 4], [11, 13], [20, 13]]) P(x, y, null);
+      R(20, 5, 1, 8, SKIN_S);
+      R(14, 14, 4, 1, SKIN_S);
+      // spiky swept hair
+      // column tops of a jagged, right-swept crown (x = 8..25)
+      const tops = [5, 3, 1, 2, 0, 1, 3, 0, 2, 1, 0, 2, 1, 0, 2, 1, 3, 4];
+      tops.forEach((top, k) => R(8 + k, top, 1, 5 - top, INK));
+      R(23, 4, 3, 2, INK); P(25, 6, INK); P(24, 6, INK); // swept tips
+      R(9, 5, 2, 5, INK); R(21, 5, 2, 3, INK); // sides
+      R(11, 5, 3, 2, INK); P(14, 5, INK); R(17, 5, 2, 1, INK); R(19, 5, 2, 2, INK); // bangs
+      for (const [x, y] of [[12, 2], [13, 2], [14, 3], [17, 2], [18, 3], [21, 3], [22, 4]]) P(x, y, HAIR_HI); // shine
+      // angular red mask with gold horns and slit eyes
+      R(10, 7, 12, 3, RED); R(11, 7, 4, 1, GOLD); R(17, 7, 4, 1, GOLD);
+      P(9, 6, RED); P(8, 5, GOLD); P(22, 6, RED); P(23, 5, GOLD); P(10, 10, DARK_RED); P(21, 10, DARK_RED);
+      R(12, 8, 3, 1, GOLD); R(17, 8, 3, 1, GOLD); P(12, 8, INK); P(19, 8, INK);
+      P(15, 12, "#a86f58"); P(16, 12, "#a86f58"); P(17, 11, "#a86f58"); // smirk
+
+      // tall collar, red inside
+      R(8, 11, 3, 6, COAT); R(10, 12, 1, 4, RED);
+      R(21, 11, 3, 6, COAT_S); R(21, 12, 1, 4, RED);
+      // coat over a double-breasted red vest
+      R(9, 15, 14, 10, COAT); R(20, 15, 3, 10, COAT_S); R(9, 15, 1, 9, COAT_HI);
+      R(13, 15, 6, 9, VEST); R(12, 15, 1, 9, COAT_HI); R(19, 15, 1, 9, COAT_S);
+      R(14, 15, 4, 1, PAPER); R(15, 16, 2, 2, INK);
+      for (const [x, y] of [[14, 19], [17, 19], [14, 22], [17, 22]]) P(x, y, GOLD);
+      R(9, 24, 14, 1, INK); R(15, 24, 2, 1, GOLD);
+
+      // legs
+      if (leap) {
+        R(11, 25, 4, 2, PANTS); R(7, 24, 6, 3, PANTS); R(7, 27, 3, 2, PANTS); R(5, 29, 5, 2, BOOT); P(6, 29, GOLD);
+        R(17, 25, 4, 2, PANTS); R(18, 27, 4, 2, PANTS); R(21, 29, 2, 1, PANTS); R(21, 29, 6, 2, BOOT); P(22, 29, GOLD);
+      } else {
+        R(11, 25, 4, 4, PANTS); R(17, 25, 4, 4, PANTS);
+        R(11, 29, 4, 1, BOOT); R(10, 30, 6, 2, BOOT); P(12, 29, GOLD);
+        R(17, 29, 4, 1, BOOT); R(17, 30, 6, 2, BOOT); P(19, 29, GOLD);
+      }
+
+      // arms: black gloves with gold cuffs
+      const leftDown = () => { R(7, 15, 2, 7, COAT); R(7, 22, 2, 1, GOLD); R(7, 23, 2, 2, INK); };
+      if (pose === "idle") { // left arm down, right hand on hip
+        leftDown();
+        R(23, 15, 2, 2, COAT_S); R(24, 16, 2, 4, COAT_S); R(22, 20, 3, 2, COAT_S); P(22, 20, GOLD); P(22, 21, GOLD); R(20, 20, 2, 2, INK);
+      }
+      if (pose === "working") {
+        R(7, 15, 2, 4, COAT); R(5, 19, 4, 2, COAT); P(5, 19, GOLD); P(5, 20, GOLD); R(3, 19, 2, 2, INK);
+        R(23, 15, 2, 4, COAT_S); R(23, 19, 4, 2, COAT_S); P(26, 19, GOLD); P(26, 20, GOLD); R(27, 19, 2, 2, INK);
+      }
+      if (pose === "blocked") { // fixing the mask
+        leftDown();
+        R(23, 11, 2, 8, COAT_S); R(22, 10, 3, 1, GOLD); R(22, 7, 2, 3, INK);
+      }
+      if (pose === "done") { // fist up, other arm flung out
+        R(5, 16, 4, 2, COAT); R(4, 16, 1, 2, GOLD); R(2, 16, 2, 2, INK);
+        R(23, 5, 2, 11, COAT_S); R(22, 4, 4, 1, GOLD); R(22, 1, 4, 3, INK);
+      }
     },
   },
   brute: {
@@ -143,11 +213,14 @@ function aura() {
 function render(thief, pose) {
   const c = CREW[thief];
   const { g, R, P } = canvas();
-  c.under(R, P);
-  head(R, P, c.colors);
-  torso(R, P, c.colors);
-  c.over(R, P);
-  arms(R, P, c.colors, pose);
+  if (c.draw) c.draw(R, P, pose);
+  else {
+    c.under(R, P);
+    head(R, P, c.colors);
+    torso(R, P, c.colors);
+    c.over(R, P);
+    arms(R, P, c.colors, pose);
+  }
   const rects = [];
   const rect = (x, y, fill, op = "") => rects.push(`<rect x="${x * CELL}" y="${y * CELL}" width="${CELL}" height="${CELL}" fill="${fill}"${op}/>`);
   if (pose === "done") {
@@ -158,7 +231,7 @@ function render(thief, pose) {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     if (g[y][x]) continue;
     const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy]?.[x + dx]);
-    if (near) rect(x, y, OUTLINE);
+    if (near) rect(x, y, c.outline ?? OUTLINE);
   }
   g.forEach((row, y) => row.forEach((fill, x) => { if (fill) rect(x, y, fill); }));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">${rects.join("")}</svg>\n`;
