@@ -48,7 +48,7 @@ const HANGING = ["hang-ivy", "hang-pink"];
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
 const COURIER = "courier";
 const SAFE_OPEN_MS = 2600;
-const WALL_SHIFT = 72; // sprite px the floor (table, counter, couch) sits right of the wall above it
+const WALL_SHIFT = 72; // sprite px of room left free before the table, for the gear locker
 const GEAR_SCALE = 1.25; // the gear locker, a little larger than the sprites round it
 const CHAT_TURN = 4400; // ms for one back-and-forth at the cooler
 const HIGH_FIVE_MS = 3200;
@@ -288,7 +288,7 @@ export default class Office extends View {
     const d = this.now;
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const { tones, total } = plateDots(list, today);
-    const rect = plateRect({ zoneX: g.wallZoneX, W, dots: tones.length });
+    const rect = plateRect({ zoneX: g.zoneX, W, dots: tones.length });
     return rect && { rect, tones, total, titles: list.map((t) => t.title) };
   }
 
@@ -394,8 +394,6 @@ export default class Office extends View {
     const wallBase = wallBottom + 2 * P; // where things against the back wall stand
     return {
       P, S, floorY, wallBottom, wallBase, slot, x0, deskPos, seatOf, tableSpot, table, at,
-      // the floor sits WALL_SHIFT right of the wall: the wall's pieces hang from wallZoneX
-      wallShift: at.treasure == null ? 0 : WALL_SHIFT * S, wallZoneX: at.counter - (at.treasure == null ? 0 : WALL_SHIFT * S),
       zoneX: at.counter, coolerX: at.cooler, couchX: at.couch, doorX: at.door, start: at.door, end: x,
       door: { x: at.door + A.w("door") / 2, y: wallBase + 2 * S }, need,
     };
@@ -568,7 +566,7 @@ export default class Office extends View {
 
   room(W, H, g, s, list, all, now, when) {
     const { P, S, wallBottom } = g;
-    const zoneX = g.wallZoneX;
+    const zoneX = g.zoneX;
     const rail = wallBottom - 9 * P;
     // The hideout: an attic over a back-alley café, done up in the crew's colours to match
     // the calling card: near-black striped wallpaper, newspaper clippings about the crew pinned
@@ -610,7 +608,7 @@ export default class Office extends View {
     const clockX = zoneX - A.w("clock-cat") - 16;
     const plate = this.boardInfo;
     // The calling card hangs in the middle, right over the heist table.
-    const cardX = Math.round(g.table.x + g.table.w / 2 - g.wallShift - 62);
+    const cardX = Math.round(g.table.x + g.table.w / 2 - 62);
     els.push(D.callingCard(cardX, 12, winH, blockedNow));
     const busy = [[cardX - 16, cardX + 146], [g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
@@ -651,7 +649,7 @@ export default class Office extends View {
       } else els.push(pane(x));
       const gap = x + 170;
       // Next to the investigation board, the surveillance wall.
-      if (corkHere && x + 250 < g.end) { els.push(...this.cctv(g, x + 136, 14, 104, Math.min(78, winH))); k++; x += 260; continue; }
+      if (corkHere && x + 116 + 96 < W - 12) { els.push(...this.cctv(g, x + 116, 14, 96, Math.min(72, winH))); k++; x += 228; continue; }
       if (!busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end)
         if (k % 2 === 0) this.clipsAt.push(gap);
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
@@ -912,9 +910,8 @@ export default class Office extends View {
     const S = g.S, base = g.wallBase + 2 * S;
     const safeX = g.at.treasure ?? g.doorX + A.w("door") + 40 * S;
     const w = A.w("gear-locker") * GEAR_SCALE;
-    // the gear locker: centred between the window and the calling card, if there is room
-    const a = this.leftPaneEnd, b = this.cardX;
-    const gearX = a != null && b != null && b - a > w ? (a + b) / 2 - w / 2 : null;
+    // the gear locker: in the room left before the heist table, clear of the end chair
+    const gearX = g.at.treasure == null ? null : g.x0 - w - 2 * S;
     // and over it, on the wall, the WHO ARE THEY? clipping (unless the wall already hung one there)
     const mid = gearX == null ? null : gearX + w / 2;
     const clip = mid != null && !(this.clipsAt ?? []).some((c) => Math.abs(c - mid) < 90);

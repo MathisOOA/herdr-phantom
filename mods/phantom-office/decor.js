@@ -266,13 +266,13 @@ export function alarm(W, H, x) {
 // string that ties it all together.
 const CORK = "#b07a48";
 export function corkBoard(x, y, h, seed = 0) {
-  const W = 124, H = Math.max(60, Math.min(h + 4, 104));
+  // a simple board: three suspects' polaroids and a note, pinned and strung together in red
+  const W = 104, H = Math.max(56, Math.min(h + 4, 88));
   const rnd = (k) => ((seed * 9301 + k * 49297) % 233280) / 233280;
-  const speck = Array.from({ length: 26 }, (_, k) => div().absolute().left(4 + rnd(k) * (W - 12)).top(4 + rnd(k + 40) * (H - 12))
+  const speck = Array.from({ length: 18 }, (_, k) => div().absolute().left(4 + rnd(k) * (W - 12)).top(4 + rnd(k + 40) * (H - 12))
     .size(k % 3 ? 2 : 3).rounded_full().bg(k % 2 ? "#8e5f36" : "#c99462"));
-  const ph = Math.min(34, H * 0.42), pw = ph * 0.82;
-  // polaroids: [left, top, tilt-ish offset, mark]
-  const shots = [[8, 8, "circle"], [W - pw - 10, 6, null], [W / 2 - pw / 2 + 4, H - ph - 10, "cross"]];
+  const ph = Math.min(30, H * 0.42), pw = ph * 0.82;
+  const shots = [[8, 7, "circle"], [W - pw - 12, 6, null], [W / 2 - pw / 2 - 6, H - ph - 12, "cross"]];
   const pins = [];
   const photo = ([l, t, mark], k) => {
     pins.push([l + pw / 2, t + 2]);
@@ -285,20 +285,14 @@ export function corkBoard(x, y, h, seed = 0) {
           .child(div().absolute().left(pw * 0.33).top(0).w(2).h(ph).bg("#d01e2c"))))
       .when(mark === "circle", (el) => el.child(div().absolute().left(-3).top(-3).w(pw + 2).h(ph - 2).rounded_full().border_2().border_color("#d01e2cdd")));
   };
-  const card = (l, t, w, lines, tint) => {
+  const note = (l, t, w, lines) => {
     pins.push([l + w / 2, t + 2]);
-    return div().absolute().left(l).top(t).w(w).bg(tint).shadow_sm().p(3).flex().flex_col().gap(2)
+    return div().absolute().left(l).top(t).w(w).bg("#f2ead6").shadow_sm().p(3).flex().flex_col().gap(2)
       .child(div().h(2).w(w * 0.6).bg("#d01e2c"))
       .children(Array.from({ length: lines }, (_, k) => div().h(1).w(k === lines - 1 ? w * 0.4 : w - 8).bg("#7a7468")));
   };
-  const items = [
-    ...shots.map(photo),
-    card(pw + 16, ph * 0.55, 34, 4, "#f2ead6"),
-    card(8, ph + 18, 30, 3, "#e8e0f0"),
-    card(W - 42, ph + 14, 34, 3, "#f2ead6"),
-  ];
-  // the string: pin to pin, round the board
-  const order = [0, 3, 1, 5, 2, 4, 0];
+  const items = [...shots.map(photo), note(W - 40, H - 32, 30, 3)];
+  const order = [0, 1, 3, 2, 0];
   let path = PathBuilder.stroke(1.5).move_to(pins[order[0]][0], pins[order[0]][1]);
   for (const k of order.slice(1)) path = path.line_to(pins[k][0], pins[k][1]);
   const string = div().absolute().left(0).top(0).w(W).h(H)
