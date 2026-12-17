@@ -12,8 +12,8 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   curtains and windows onto the city across the alley (lit windows, a flickering neon sign). Every agent is a chibi
   thief in a domino mask, a long coat in their own colour (crimson, black, navy, plum, leather, forest; hoods
   included) and red gloves. Jazz is the crew's cat burglar instead: a fitted scarlet catsuit, the red mask, cat ears dark
-  like the hair with a red rim and a pink inside, black gloves and a curled tail (`CATS` in `tools/thief-sprites.py`). Biscuit is the crew's rider: black riding leathers with a silver zip, a belt with a buckle and a
-  silver spike on each shoulder, steel-plated knuckles, and an opaque steel visor with eye slits (`RIDERS`). The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (black, in a red frame like the calling card: on the
+  like the hair with a red rim and a pink inside, black gloves and a curled tail (`CATS` in `tools/thief-sprites.py`). Biscuit is the crew's leader: a white domino mask, near-black hair, a black outfit and red gloves
+  (`tools/biscuit-white-mask.py`; not the rider look, which was dropped on purpose). The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (black, in a red frame like the calling card: on the
   job, stolen, cornered, laying low), the crew's calling card pinned to the wall over a red card (red pixel corners, the crew's emblem, a red
   pixel-art masquerade mask (`tools/emblem.py`), between ransom-note letters, "YOUR BUGS ARE OURS"; a CAUGHT! stamp
   flashes in its corner while an agent is blocked), and a WANTED poster of the busiest agent.
@@ -38,6 +38,26 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
 
 Titles use a ransom-note cut-out style built from the Anton font.
 
+## Phantom Thieves touches
+
+Drawn here in our own way (red, black, white, torn paper); nothing is copied from any game.
+
+- **Calling cards:** when an agent finishes or gets stuck, a black ("MISSION CLEAR") or red ("NEED HELP") card with
+  a domino mask and the agent's name slides across the strip for about 2 s (at most 3 at once).
+- **ALL-OUT ATTACK!:** when every agent (at least 2) is done, the strip splits red and black on a diagonal with the crew
+  as outlined silhouettes for 3 s. Once per round; it re-arms when any agent is no longer done.
+- **TASK STOLEN:** a red banner when one of your Asana targets leaves the list (finished, reassigned or removed all
+  look the same). Never on the first list after a restart, nor after a failed, empty or 50-task (capped) refresh.
+- **Sounds:** Herdr's own `done` and `blocked` sounds with the cards, at most one per 2 s. Mute with
+  `settings.phantom.sounds = false`.
+- **Objectives board:** a small black plate next to the heist board, one dot per target (red overdue or high priority,
+  white to do, grey later or undated); hover to read the titles. Every 45 s, if two or more thieves are idle, up to three
+  walk over for 6 s and comment. It is skipped when the strip is too narrow or there are no targets.
+- **Status bar:** chips and buttons are slanted. The kit cannot skew, so dark wedges at both ends cut the corners.
+- **Not done:** the sidebar headers and tabs belong to Herdr's shipped mods and keep their look.
+
+Events only fire for changes seen after the strip has started: an agent already blocked at launch gets no card.
+
 ## How it behaves
 
 - Clicking a coworker or their desk focuses that agent's terminal.
@@ -61,7 +81,7 @@ Titles use a ransom-note cut-out style built from the Anton font.
 | Shared UI kit (cut-out, slant chips, meters, Anton) | `mods/phantom-kit/` (copied into each mod's `kit/` by `install.sh`) |
 | Targets | `mods/phantom-tasks/` (`sources/asana.js`, `lib/tasks.js`) |
 | Hideout strip | `mods/phantom-office/` (`main.js`, `art.js`, `decor.js`, `fit.js`, `sprites.js`, `assets/`; from DustyPolk's Office, MIT, see its `LICENSE`). The thieves and the dark furniture are made from the Office sprites by `tools/thief-sprites.py` and `tools/hideout-props.py` (run them on the original assets, never twice on the same files); `tools/mirror-sprites.py` makes the left-facing typing loops and chairs for the table's right end, and the front-facing chairs behind it (`chair-front-crimson`, `chair-front-black`). Seats round the table: `table.js` |
-| Status bar | `mods/phantom-status/` (`lib/voice.js` is the mic button's logic, `bin/voice.sh` does the recording) |
+| Status bar | `mods/phantom-status/` (`lib/voice.js` is the mic button's logic, `bin/voice.sh` does the recording; `sounds/` holds the attention sounds `tools/make-sounds.py` synthesises: point herdr's `settings.json` `sounds.blocked` at `mods/phantom-status/sounds/silence.mp3` so the bar plays one for a permission and another for a question) |
 | Heist report | `mods/phantom-stats/` (`bin/usage.mjs`, `lib/usage.js`) |
 
 ## Watch out
@@ -74,8 +94,10 @@ Titles use a ransom-note cut-out style built from the Anton font.
 - **Reads your logs:** usage reads `~/.claude/projects/**/*.jsonl` and keeps a cache in
   `~/.config/herdr-app/data/phantom-stats/cache.json`. Nothing leaves your machine.
 - **Voice stays local.** Audio and text never leave the machine. State lives in
-  `~/.config/herdr-app/data/phantom-voice/` (the Whisper model `ggml-small.bin`, a pid file, and the wav, which is
-  deleted after transcribing). The text clipboard is overwritten for about a second and restored; an image in the
+  `~/.config/herdr-app/data/phantom-voice/` (the Whisper model `ggml-small.bin`, a pid file, a lock folder while
+  transcribing, `clip.prev` holding your previous text clipboard until it is put back (readable only by you), and
+  the wav, which is deleted after transcribing). If no terminal is focused when the text is pasted, it goes nowhere
+  and your old clipboard comes back. The button's state is re-read from `voice.sh status` whenever the status bar loads. The text clipboard is overwritten for about a second and restored; an image in the
   clipboard is lost. The mic is device `:0` (override with `VOICE_MIC`); if the wrong input is used, list devices
   with `ffmpeg -f avfoundation -list_devices true -i ""`.
 - Prices are list prices per million tokens; your plan may bill differently.

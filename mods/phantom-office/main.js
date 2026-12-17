@@ -7,11 +7,17 @@
 // dark, the windows show the real weather, and the office decorates for the season.
 // Hover anyone to see what they're working on; click them to go to their terminal.
 import { View, div, svg, PathBuilder, Background } from "gpui-kit";
-import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings } from "herdr";
+import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings, playSound } from "herdr";
 import * as A from "./art.js";
 import * as D from "./decor.js";
 import { fitScale, logicalSize } from "./fit.js";
 import * as T from "./table.js";
+import { cardLayer } from "./cards.js";
+import { allOutLayer } from "./allout.js";
+import { boardPlate } from "./board.js";
+import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
+import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
+import { stolen, plateDots } from "./lib/targets.js";
 import { withPending } from "./pending.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
@@ -132,12 +138,31 @@ export default class Office extends View {
     this.hovered = null;
     this.weather = null;
     this.started = false;
+    this.cards = []; // calling cards on show: { id, kind, name, title, phase }
+    this.cardId = 0;
+    this.lastSound = 0;
+    this.gather = null; // { addrs, line } while idle agents look at the board
+    this.boardInfo = null; // { rect, tones, total, titles } or null
+    this.boardHover = false;
+    this.idleNow = [];
+    this.armed = true; // All-Out Attack fires once per round
+    this.allout = null; // { count } while the splash is on
+    this.targetsSeen = undefined; // last list of targets seen (the baseline for TASK STOLEN)
+    this.targetsJson = "";
+    this.targetsLaunch = undefined;
     this.cat = { goal: "sit", desk: null, since: Date.now() };
     this.now = new Date();
     this.incident = loadNumber("office.incident") ?? Date.now();
     saveNumber("office.incident", this.incident);
     cx.timer.every(30000, (cx) => { this.now = new Date(); cx.notify(); });
     cx.timer.every(9000, (cx) => { if (this.wanderCat()) cx.notify(); });
+    cx.timer.every(45000, (cx) => {
+      const addrs = this.gather || !this.boardInfo ? [] : gatherPick(this.idleNow, Boolean(this.party));
+      if (!addrs.length) return;
+      this.gather = { addrs, line: BOARD_CHAT[Math.floor(Math.random() * BOARD_CHAT.length)] };
+      cx.notify();
+      cx.timer.after(6000, (cx) => { this.gather = null; cx.notify(); });
+    });
     if (WEATHER) {
       this.refreshWeather(cx);
       cx.timer.every(30 * 60 * 1000, (cx) => this.refreshWeather(cx));
@@ -202,6 +227,7 @@ export default class Office extends View {
   // Since-when for idle and blocked, finishes for the pizza, and the incident sign.
   track(list, now, cx) {
     const changed = {};
+    const prevSeen = { ...this.seen };
     for (const s of spaces()) for (const t of s.tabs ?? []) changed[t.id] = t.changed_at;
     for (const a of list) {
       const was = this.seen[a.address]?.status;
@@ -210,8 +236,11 @@ export default class Office extends View {
       if (a.status !== "blocked") delete this.blockedSince[a.address];
       else this.blockedSince[a.address] ??= was === "blocked" || !was ? (changed[a.tab] ?? now) : now;
       if (this.started && a.status === "done" && was && was !== "done") this.finishes.push(now);
-      this.seen[a.address] = { status: a.status, who: this.who[a.address] };
+      this.seen[a.address] = { status: a.status, who: this.who[a.address], name: String(this.who[a.address] ?? a.space_name ?? "").toUpperCase(), title: a.title || a.tab_name || a.space_name || "" };
     }
+    const live = new Set(list.map((a) => a.address));
+    for (const k of Object.keys(this.seen)) if (!live.has(k)) delete this.seen[k];
+    this.react(prevSeen, now, cx);
     this.finishes = this.finishes.filter((t) => now - t < PARTY_WINDOW);
     if (!this.party && this.finishes.length >= PARTY_FINISHES) {
       this.party = { start: now };
@@ -222,6 +251,66 @@ export default class Office extends View {
       this.incident = now;
       saveNumber("office.incident", now);
     }
+  }
+
+  // The small objectives board, or null when there are no targets or no room for it.
+  boardOf(g, W) {
+    const list = shared("phantom.targets");
+    if (!Array.isArray(list) || !list.length) return null;
+    const d = this.now;
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const { tones, total } = plateDots(list, today);
+    const rect = plateRect({ zoneX: g.zoneX, W, dots: tones.length });
+    return rect && { rect, tones, total, titles: list.map((t) => t.title) };
+  }
+
+  // What the first of the crowd at the board says.
+  gatherBubble() {
+    const first = this.gather?.addrs.map((ad) => this.at[ad]).find((at) => at?.spot === "board");
+    if (!first) return [];
+    return [div().absolute().left(Math.round(first.x - 40)).top(Math.max(2, Math.round(first.y - 104)))
+      .px(7).py(3).rounded(8).bg("#ffffff").border(2).border_color("#0b0b0b").text_size(10).text_color("#111111").child(this.gather.line)];
+  }
+
+  // Calling cards, and their sound, for agents that just finished or got stuck.
+  react(prevSeen, now, cx) {
+    const cards = cardsFor(prevSeen, this.seen, this.started);
+    for (const c of cards) this.pushCard(c, cx);
+    const s = soundFor(cards, this.lastSound, now);
+    this.lastSound = s.lastAt;
+    if (s.sound && settings()?.phantom?.sounds !== false) playSound(s.sound);
+    const r = allOut(prevSeen, this.seen, this.armed, this.started);
+    this.armed = r.armed;
+    if (r.fire) {
+      this.allout = { count: Object.keys(this.seen).length };
+      cx.timer.after(ALLOUT_MS, (cx) => { this.allout = null; cx.notify(); });
+    }
+  }
+
+  // A TASK STOLEN banner for each target that vanished since the last complete list.
+  watchTargets(cx) {
+    const list = shared("phantom.targets");
+    if (!Array.isArray(list)) return;
+    const launch = shared("phantom.targets.launch");
+    const json = JSON.stringify([launch, list]);
+    if (json === this.targetsJson) return;
+    this.targetsJson = json;
+    // The saved list from the last run is only a baseline: a new launch re-baselines silently.
+    if (this.targetsSeen !== undefined && launch === this.targetsLaunch && list.length > 0) {
+      for (const t of stolen(this.targetsSeen, list).slice(0, 3)) this.pushCard({ kind: "stolen", name: "", title: t.title }, cx);
+    }
+    this.targetsLaunch = launch;
+    this.targetsSeen = list;
+  }
+
+  // Shows a card: waits off-screen, slides in, slides out, goes. Each step is a one-shot timer.
+  pushCard(card, cx) {
+    const id = ++this.cardId;
+    this.cards = trimCards([...this.cards, { ...card, id, phase: 0 }]);
+    const phase = (n) => (cx) => { const c = this.cards.find((c) => c.id === id); if (c) { c.phase = n; cx.notify(); } };
+    cx.timer.after(60, phase(1));
+    cx.timer.after(CARD_MS - 350, phase(2));
+    cx.timer.after(CARD_MS + 50, (cx) => { this.cards = this.cards.filter((c) => c.id !== id); cx.notify(); });
   }
 
   // Starts a walk when a walker's spot changes; returns where it is (or is heading).
@@ -315,6 +404,8 @@ export default class Office extends View {
     this.seat(here, g.door, cx);
     this.cast(list);
     this.track(list, now, cx);
+    this.watchTargets(cx);
+    this.boardInfo = this.boardOf(g, W);
     const S = g.S;
     const byDesk = {};
     for (const a of here) byDesk[this.desk[a.address]] = a;
@@ -333,7 +424,8 @@ export default class Office extends View {
     // gather around the cooler (or the pizza), alternating sides, further out each pair.
     const idle = here.filter((a) => a.status === "idle").sort((a, b) => this.idleSince[a.address] - this.idleSince[b.address]);
     const nappers = pizzaHere ? [] : idle.filter((a) => now - this.idleSince[a.address] > NAP_AFTER).slice(0, COUCH_SEATS);
-    const chatters = idle.filter((a) => !nappers.includes(a));
+    const chatters = idle.filter((a) => !nappers.includes(a) && !this.gather?.addrs.includes(a.address));
+    this.idleNow = chatters.map((a) => a.address); // the board draws chatters, never the couch sleepers
     const place = {};
     nappers.forEach((a, k) => { place[a.address] = { spot: "couch", x: g.couchX + (17 + k * 26) * S, y: g.floorY - 8 * S, face: 1 }; });
     const hub = pizzaHere ? { left: g.zoneX - 12 * S, right: g.zoneX + A.w("counter") + 12 * S }
@@ -343,6 +435,13 @@ export default class Office extends View {
       const ring = Math.floor(k / 2) * 20 * S;
       place[a.address] = { spot: pizzaHere ? "pizza" : "cooler", x: left ? hub.left - ring : hub.right + ring, y: g.floorY, face: left ? 1 : -1 };
     });
+    // Looking at the objectives board, for a few seconds.
+    if (this.boardInfo && this.gather) {
+      const mid = this.boardInfo.rect.x + this.boardInfo.rect.w / 2;
+      this.gather.addrs.filter((ad) => idle.some((a) => a.address === ad)).forEach((ad, k) => {
+        place[ad] = { spot: "board", x: mid + (k - 1) * 22 * S, y: g.floorY, face: 1 };
+      });
+    }
     // At the table: your seat, at an end or behind it.
     for (const a of here) {
       const s = g.seatOf(this.desk[a.address]);
@@ -404,8 +503,11 @@ export default class Office extends View {
         ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
         ...this.vignette(W, H),
         ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address])) : []),
+        ...this.gatherBubble(),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
         ...(list.length ? [] : [this.sign(W, g)]),
+        ...(this.allout ? allOutLayer(W, H, this.allout.count) : []),
+        ...cardLayer(this.cards, W),
       ]);
   }
 
@@ -451,7 +553,8 @@ export default class Office extends View {
       ...(remotes.length ? [(x) => D.videoWall(x + 4, 12, winH + 4, remotes)] : []),
     ];
     const clockX = zoneX - A.w("clock-cat") - 16;
-    const busy = [[g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, zoneX + 164]];
+    const plate = this.boardInfo;
+    const busy = [[g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
     let pictures = 0, windows = 0;
@@ -503,6 +606,7 @@ export default class Office extends View {
       ["#ff9a5c", "ROOKIES", interns, interns > 0],
       ["#ff3b4e", "PIZZA!!", undefined, Boolean(this.party)],
     ]));
+    if (plate) els.push(boardPlate(plate.rect, plate.tones, plate.total, plate.titles, this.boardHover, (h, cx) => { this.boardHover = h; cx.notify(); }));
     // A robot vacuum doing laps along the baseboard.
     const lapA = g.x0, lapB = Math.max(g.x0 + 60, g.zoneX - A.w("t-roomba") - 8);
     els.push(A.still("t-roomba", lapA, wallBottom + 8 * S).loop("left", { from: lapA, to: lapB, period: Math.max(20000, (lapB - lapA) * 90), easing: "linear" }));
@@ -876,7 +980,7 @@ export default class Office extends View {
     at.face = face;
     const st = a.status;
     const side = face < 0 ? "-l" : "";
-    const chatting = at.spot === "cooler" || at.spot === "pizza";
+    const chatting = at.spot === "cooler" || at.spot === "pizza" || at.spot === "board";
     // Behind the table there's no chair to type in: they lean over their laptop, bobbing.
     const behind = kind === "behind" && !walking;
     const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap"

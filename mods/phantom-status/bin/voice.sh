@@ -8,6 +8,9 @@
 # 6 busy (another stop is still transcribing).
 # Nothing leaves the machine. Env overrides (used by the tests): VOICE_HOME VOICE_MODEL VOICE_MIC FFMPEG WHISPER PBCOPY PBPASTE.
 PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+# Herdr starts programs without a locale; pbcopy/pbpaste then read UTF-8 as MacRoman ("hâte" becomes "h√¢te").
+export LC_ALL=en_US.UTF-8
+umask 077   # the saved clipboard may hold a password: keep our files private
 DIR="${VOICE_HOME:-$HOME/.config/herdr-app/data/phantom-voice}"
 MODEL="${VOICE_MODEL:-$DIR/ggml-small.bin}"
 MIC="${VOICE_MIC:-0}"
@@ -26,19 +29,23 @@ alive() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
 # A stop in progress holds $LOCK (a directory with the stopper's pid). A lock whose owner is gone is stale.
 busy() {
   [ -d "$LOCK" ] || return 1
-  if [ -f "$LOCK/pid" ] && ! kill -0 "$(cat "$LOCK/pid")" 2>/dev/null; then rm -rf "$LOCK"; return 1; fi
+  if [ -f "$LOCK/pid" ]; then
+    if ! kill -0 "$(cat "$LOCK/pid")" 2>/dev/null; then rm -rf "$LOCK"; return 1; fi
+  elif [ -n "$(find "$LOCK" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+    rm -rf "$LOCK"; return 1   # no owner recorded and older than 2 minutes: left by a killed stop
+  fi
   return 0
 }
 
 case "${1:-}" in
   status)
-    if alive; then echo recording; else echo idle; fi
+    if busy; then echo transcribing; elif alive; then echo recording; else echo idle; fi
     ;;
   start)
     if busy; then echo "Still transcribing" >&2; exit 6; fi
     if alive; then echo "Already recording" >&2; exit 3; fi
     if [ ! -f "$MODEL" ]; then echo "Whisper model missing: $MODEL" >&2; exit 4; fi
-    rm -f "$PIDF" "$WAV"
+    rm -f "$PIDF" "$WAV" "$PREV"   # a clip.prev left by a dictation whose restore never ran is stale
     "$FFMPEG" -hide_banner -loglevel error -f avfoundation -i ":$MIC" -ar 16000 -ac 1 -t 120 -y "$WAV" \
       </dev/null >/dev/null 2>&1 &
     echo $! > "$PIDF"
@@ -62,7 +69,7 @@ case "${1:-}" in
     TEXT=$(printf '%s' "$RAW" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
     SPOKEN=$(printf '%s' "$TEXT" | sed 's/\[[^]]*\]//g; s/([^)]*)//g' | tr -d ' ')
     if [ -z "$SPOKEN" ]; then echo "No speech heard" >&2; exit 2; fi
-    [ -f "$PREV" ] || "$PBPASTE" > "$PREV" 2>/dev/null
+    "$PBPASTE" > "$PREV" 2>/dev/null
     printf '%s' "$TEXT" | "$PBCOPY"
     printf '%s\n' "$TEXT"
     ;;

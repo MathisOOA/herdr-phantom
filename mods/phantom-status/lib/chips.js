@@ -1,6 +1,15 @@
 // Pure label logic for the status bar chips.
 
-const ORDER = ["blocked", "done", "working", "idle"];
+const ORDER = ["blocked", "pending", "done", "working", "idle"];
+
+/**
+ * Agents blocked on a question rather than a permission become "pending": Claude Code's hooks
+ * (~/.claude/hooks/herdr-ask.sh) label the terminal claude.ask=1 while AskUserQuestion is up.
+ */
+export function withPending(agents, terminals) {
+  const asking = new Set(terminals.filter((k) => k.labels?.["claude.ask"]).map((k) => k.address));
+  return agents.map((a) => (a.status === "blocked" && asking.has(a.address) ? { ...a, status: "pending" } : a));
+}
 
 export function agentCountLabel(agents) {
   if (agents.length === 0) return "no agents";
@@ -48,4 +57,34 @@ export function singleFlight(task) {
     return running;
   };
   return run;
+}
+
+/**
+ * The plan's usage from the file Claude Code's status line writes
+ * ({ rate_limits: { five_hour|seven_day: { used_percentage, resets_at } } }), at `nowSec` (Unix seconds):
+ * the fuller of the two windows, named "5H" or "7D". A window past its reset counts as empty;
+ * no file or no window reads as "—".
+ */
+export function planUsage(json, nowSec) {
+  let limits;
+  try { limits = JSON.parse(json ?? "null")?.rate_limits; } catch { limits = null; }
+  let best = { text: "—", ratio: null, window: null };
+  for (const [key, window] of [["five_hour", "5H"], ["seven_day", "7D"]]) {
+    const w = limits?.[key];
+    if (!w || typeof w.used_percentage !== "number") continue;
+    const pct = w.resets_at && w.resets_at <= nowSec ? 0 : Math.max(0, Math.min(100, w.used_percentage));
+    if (best.ratio === null || pct / 100 > best.ratio) best = { text: `${Math.round(pct)}%`, ratio: pct / 100, window };
+  }
+  return best;
+}
+
+const SOUND = { blocked: "permission", pending: "question" };
+
+/**
+ * The attention sounds to play: agents that just started needing the person, by why. `prev`
+ * maps address -> status as last seen (null on the first look, which plays nothing).
+ */
+export function alertsFor(prev, next) {
+  if (!prev) return [];
+  return next.filter((a) => SOUND[a.status] && prev[a.address] !== a.status).map((a) => ({ address: a.address, sound: SOUND[a.status] }));
 }
