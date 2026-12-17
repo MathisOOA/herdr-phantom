@@ -62,7 +62,10 @@ test("withPending", () => {
   const cases = [
     { name: "blocked on a question", agents: [{ address: "t1", status: "blocked" }], terminals: [{ address: "t1", labels: { "claude.ask": "1" } }], expected: ["pending"] },
     { name: "blocked on a permission", agents: [{ address: "t1", status: "blocked" }], terminals: [{ address: "t1", labels: {} }], expected: ["blocked"] },
-    { name: "a stale label on a working agent", agents: [{ address: "t1", status: "working" }], terminals: [{ address: "t1", labels: { "claude.ask": "1" } }], expected: ["working"] },
+    { name: "a question while herdr still says working", agents: [{ address: "t1", status: "working" }], terminals: [{ address: "t1", labels: { "claude.ask": "1" } }], expected: ["pending"] },
+    { name: "a question while herdr says idle", agents: [{ address: "t1", status: "idle" }], terminals: [{ address: "t1", labels: { "claude.ask": "1" } }], expected: ["pending"] },
+    { name: "a question while herdr says done", agents: [{ address: "t1", status: "done" }], terminals: [{ address: "t1", labels: { "claude.ask": "1" } }], expected: ["pending"] },
+    { name: "the label cleared", agents: [{ address: "t1", status: "idle" }], terminals: [{ address: "t1", labels: { "claude.ask": "" } }], expected: ["idle"] },
     { name: "no terminal record", agents: [{ address: "t1", status: "blocked" }], terminals: [], expected: ["blocked"] },
   ];
   for (const c of cases) assert.deepEqual(withPending(c.agents, c.terminals).map((a) => a.status), c.expected, c.name);

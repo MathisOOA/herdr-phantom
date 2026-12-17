@@ -451,10 +451,12 @@ export default class Office extends View {
 
   render(cx) {
     const { width: W, height: H } = this.size;
-    const list = agents();
+    const all = terminals();
+    // An agent asking a question is waiting on you, whatever herdr says it is doing: at its desk,
+    // hand up, the alarm ringing (see pending.js), never left at the bar or typing away.
+    const list = withPending(agents(), all).map((a) => (a.status === "pending" ? { ...a, status: "blocked" } : a));
     // Agents on other machines are working from home: they're on the video call, not in a chair.
     const here = list.filter((a) => !remote(a.address));
-    const all = terminals();
     const now = Date.now();
     setAgentOrder(list.map((a) => a.address));
 
