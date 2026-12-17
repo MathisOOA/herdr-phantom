@@ -1,0 +1,8 @@
+{
+  "source": "asana",
+  "token": "PASTE-YOUR-ASANA-PERSONAL-ACCESS-TOKEN",
+  "workspace": "YOUR-WORKSPACE-GID",
+  "project": "P3 - Le Lab",
+  "estimateField": "Estimate",
+  "priorityField": "Priority"
+}

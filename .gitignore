@@ -1,0 +1,13 @@
+.superpowers/
+.DS_Store
+node_modules/
+mods/phantom-tasks/config.local.json
+*.local.json
+mods/*/kit/
+
+# private reference screenshots
+docs/reference/*.png
+
+# editor typings Herdr generates in each mod
+mods/*/gpui-kit.d.ts
+mods/*/jsconfig.json

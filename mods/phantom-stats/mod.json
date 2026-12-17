@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "palette": [
+    { "title": "Phantom: heist report", "command": "tab.new", "args": { "mod": "phantom-stats" }, "words": "stats usage cost spend" }
+  ]
+}

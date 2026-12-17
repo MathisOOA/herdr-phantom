@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "palette": [
+    { "title": "Phantom: refresh targets", "command": "phantom-tasks.refresh", "words": "asana tasks jira" }
+  ]
+}
