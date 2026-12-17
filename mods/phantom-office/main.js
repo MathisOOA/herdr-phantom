@@ -23,6 +23,7 @@ import { withPending, boardKey } from "./pending.js";
 import { addLoot, lootToday, lootPile } from "./lib/loot.js";
 import { spread } from "./lib/wall.js";
 import { idlePlan } from "./lib/idle.js";
+import { separate, clearOf } from "./lib/crowd.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
@@ -35,6 +36,11 @@ const MUGS_AFTER = 60 * 60 * 1000;
 const PARTY_FINISHES = 3, PARTY_WINDOW = 5 * 60 * 1000, PARTY_LENGTH = 8 * 60 * 1000;
 const GRAD_BOW = 2500;
 const COUCH_SEATS = 2;
+// Spots where people stand on the floor, and how far apart (sprite px) they keep there; the cat
+// keeps as far from anyone, so it never sits in front of them.
+const STANDING = new Set(["cooler", "pizza", "bar", "board", "cat"]);
+const CROWD_GAP = 28; // a thief is about this wide
+const CAT_CLEAR = 30; // half a thief and half the cat
 const MIN_DESKS = T.MIN_SEATS;
 const DAY = 86400000;
 const CHAT = ["…", "☕", "next target?", "🎭", "showtime", "clean job", "brb", "stay low", "🗝️", "curry?", "no trace", "hmm"];
@@ -494,7 +500,7 @@ export default class Office extends View {
     });
     // At the bar: standing along its front, a drink in hand.
     barflies.forEach((a, k) => {
-      place[a.address] = { spot: "bar", x: g.zoneX + (12 + k * 18) * S, y: g.floorY, face: k % 2 ? -1 : 1 };
+      place[a.address] = { spot: "bar", x: g.zoneX + (14 + k * CROWD_GAP) * S, y: g.floorY, face: k % 2 ? -1 : 1 };
     });
     // Playing with the cat by the cat tree (past the couch if there's no tree); the cat comes over.
     if (player) {
@@ -517,9 +523,13 @@ export default class Office extends View {
       const s = g.seatOf(this.desk[a.address]);
       place[a.address] ??= { spot: "desk", x: s.x, y: s.y, face: s.face };
     }
+    // Nobody stands in anybody: whoever's up on the floor steps apart from the others.
+    const standing = Object.values(place).filter((p) => STANDING.has(p.spot));
+    separate(standing.map((p) => p.x), CROWD_GAP * S).forEach((x, k) => { standing[k].x = Math.round(x); });
+    this.peopleX = Object.values(place).map((p) => p.x);
     this.away = here.filter((a) => place[a.address].spot !== "desk").map((a) => this.desk[a.address]);
     this.napping = nappers.length;
-    if (this.cat.goal === "couch" && nappers.length) this.wanderCat();
+    if (this.cat.goal === "couch" && nappers.length) this.wanderCat(true);
     if (this.cat.goal === "sleep" && !this.away.includes(this.cat.desk)) this.wanderCat();
 
     const hour = this.now.getHours();
@@ -1374,8 +1384,11 @@ export default class Office extends View {
     const onDesk = c.goal === "sleep";
     const pos = onDesk ? g.deskPos(c.desk) : null;
     const couch = c.goal === "couch", perch = c.goal === "perch", play = c.goal === "play", groom = c.goal === "groom" || play;
-    const x = onDesk ? pos.x + (A.DESK.x + 16) * S : couch ? g.couchX + A.w("couch-lavender") - 16 * S
+    let x = onDesk ? pos.x + (A.DESK.x + 16) * S : couch ? g.couchX + A.w("couch-lavender") - 16 * S
       : perch ? (c.x ?? g.table.x + g.table.w * 0.4) : (c.x ?? g.couchX - 20 * S);
+    // never in front of anyone: on the table or on the floor, it settles where nobody is
+    if (perch) x = clearOf(x, this.peopleX ?? [], CAT_CLEAR * S, g.table.x + 10 * S, g.table.x + g.table.w - 10 * S);
+    else if (!onDesk && !couch && !play) x = clearOf(x, this.peopleX ?? [], CAT_CLEAR * S, g.x0, g.couchX + A.w("couch-lavender"));
     const y = onDesk ? pos.y - A.surface(c.desk) + 4 * S : couch ? g.floorY - 13 * S : perch ? g.table.top + 2 * S
       : play ? g.floorY + 8 * S : g.floorY + 2 * S;
     const at = this.walk("cat", `${c.goal}-${c.desk}-${c.since}`, x, y, CAT_SPEED, cx);
