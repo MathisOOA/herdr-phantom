@@ -704,12 +704,14 @@ export default class Office extends View {
       if (rest.kept) els.push(third.draw(rest.xs[0]));
       busy.push([doorEnd, cardX - 16]);
     }
-    // Right, from the heist board to the wall's end: the investigation board, then a window.
+    // Right of the heist board: the investigation board, centred over the couch and its neon
+    // mask (never onto the heist board), then a window in what's left, if it fits.
     if (W - 8 - boardEnd > 120) {
-      const right = [{ w: 104, draw: (x) => D.corkBoard(x, 12, winH, 7) },
-        { w: 120, draw: (x) => pane(x) }];
-      const { xs, kept } = spread(boardEnd, W - 8, right.map((p) => p.w), 6);
-      for (let i = 0; i < kept; i++) { const e = right[i].draw(xs[i]); Array.isArray(e) ? els.push(...e) : els.push(e); }
+      const couchMid = g.couchX + A.w("couch-lavender") / 2;
+      const corkX = Math.round(Math.min(W - 8 - 104, Math.max(boardEnd + 6, couchMid - 52)));
+      els.push(D.corkBoard(corkX, 12, winH, 7));
+      const rest = spread(corkX + 104, W - 8, [120], 6);
+      if (rest.kept) els.push(pane(rest.xs[0]));
       busy.push([boardEnd, W]);
       cork = true;
     }
