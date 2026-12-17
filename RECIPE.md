@@ -16,8 +16,8 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   BUGS ARE OURS"; a CAUGHT! stamp flashes on it while an agent is blocked), and a WANTED poster of the busiest agent.
   The windows keep evening hours: dusk by day, deep night with stars after 9 pm. Name plates are black with a red edge.
   **No desks: the crew works round one heist table** (red runner, the plans, a candle). One thief sits at each end,
-  side-on, typing in a chair; everyone else sits behind it facing the room, in one of the crew's cat-eared office chairs,
-  whose back and ears show over the table (and round them), over a laptop seen from the back (its top edge glows blue, red or green with their
+  side-on, typing in a chair; everyone else sits behind it facing the room, in one of the crew's cat-eared office chairs
+  turned to face the room, whose back, ears and armrests show over the table (and round them), over a laptop seen from the back (its top edge glows blue, red or green with their
   status). There are always three chairs behind, so the table has at least 5 seats; it grows with the crew.
   Round it, activity corners: a workbench with the target's map by the door, the café counter and the water cooler,
   then the lounge (couch, armchair, lamp, cat tree). The extras (umbrellas, lamp, cat tree) go first on a narrow
@@ -57,7 +57,7 @@ Titles use a ransom-note cut-out style built from the Anton font.
 | Layout + preview | `layouts/phantom.json`, `layouts/phantom.svg` |
 | Shared UI kit (cut-out, slant chips, meters, Anton) | `mods/phantom-kit/` (copied into each mod's `kit/` by `install.sh`) |
 | Targets | `mods/phantom-tasks/` (`sources/asana.js`, `lib/tasks.js`) |
-| Hideout strip | `mods/phantom-office/` (`main.js`, `art.js`, `decor.js`, `fit.js`, `sprites.js`, `assets/`; from DustyPolk's Office, MIT, see its `LICENSE`). The thieves and the dark furniture are made from the Office sprites by `tools/thief-sprites.py` and `tools/hideout-props.py` (run them on the original assets, never twice on the same files); `tools/mirror-sprites.py` makes the left-facing typing loops and chairs for the table's right end. Seats round the table: `table.js` |
+| Hideout strip | `mods/phantom-office/` (`main.js`, `art.js`, `decor.js`, `fit.js`, `sprites.js`, `assets/`; from DustyPolk's Office, MIT, see its `LICENSE`). The thieves and the dark furniture are made from the Office sprites by `tools/thief-sprites.py` and `tools/hideout-props.py` (run them on the original assets, never twice on the same files); `tools/mirror-sprites.py` makes the left-facing typing loops and chairs for the table's right end, and the front-facing chairs behind it (`chair-front-crimson`, `chair-front-black`). Seats round the table: `table.js` |
 | Status bar | `mods/phantom-status/` (`lib/voice.js` is the mic button's logic, `bin/voice.sh` does the recording) |
 | Heist report | `mods/phantom-stats/` (`bin/usage.mjs`, `lib/usage.js`) |
 

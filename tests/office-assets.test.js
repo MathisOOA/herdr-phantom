@@ -55,3 +55,9 @@ test("every thief can type facing left, and every chair is turned round", () => 
     assert.ok(existsSync(asset(`${chair}-front-l`, "png")), `missing ${chair}-front-l.png`);
   }
 });
+
+// The chairs behind the heist table face the room.
+test("the front-facing chairs exist, in crimson and black", () => {
+  const fixture = { chairs: ["chair-front-crimson", "chair-front-black"] };
+  for (const chair of fixture.chairs) assert.ok(existsSync(asset(chair, "png")), `missing ${chair}.png`);
+});
