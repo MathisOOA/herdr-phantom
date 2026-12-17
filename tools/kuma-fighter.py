@@ -76,12 +76,20 @@ def bob(o, W, H, top):
         # one hair px past the face's outline, rounded in a px at the jaw; above, the skull's curve
         xl, xr = min(f for _, f, _ in sides) - 2, max(f for _, _, f in sides) + 2
         last = min(H, crown + 20) - 1
+        at = {y: (f0, f1) for y, f0, f1 in sides}
         for y in range(crown + 8, last + 1):
             row = [x for x in range(W) if opaque(x, y)]
             if not row: continue
             inset = 1 if y == last else 0
-            for x in range(max(0, xl + inset), row[0]): o[x, y] = (*HAIR[1], 255)
-            for x in range(row[-1] + 1, min(W, xr + 1 - inset)): o[x, y] = (*HAIR[1], 255)
+            # from the face's own outline out to the bob's edge, whatever is there (nothing, or a
+            # dark lump the hood left in a three-quarter view) is hair; past the edge it goes
+            f0, f1 = at.get(y, (row[0] - 1, row[-1] + 1))
+            for x in range(max(0, xl + inset), f0 - 1):
+                if not opaque(x, y) or T.is_outline(o[x, y][:3]): o[x, y] = (*HAIR[1], 255)
+            for x in range(f1 + 2, min(W, xr + 1 - inset)):
+                if not opaque(x, y) or T.is_outline(o[x, y][:3]): o[x, y] = (*HAIR[1], 255)
+            for x in [*range(0, max(0, xl + inset)), *range(min(W, xr + 1 - inset), W)]:
+                if opaque(x, y) and T.is_outline(o[x, y][:3]): o[x, y] = (0, 0, 0, 0)
     # the hood's inner rim, a dark line across the head, melts into the hair above the fringe
     hairy = lambda x, y: opaque(x, y) and o[x, y][:3] in HAIR
     rim = [(x, y) for y in range(top + 5, top + 9) for x in range(W)
