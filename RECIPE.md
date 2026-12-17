@@ -35,6 +35,26 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
 
 Titles use a ransom-note cut-out style built from the Anton font.
 
+## Phantom Thieves touches
+
+Drawn here in our own way (red, black, white, torn paper); nothing is copied from any game.
+
+- **Calling cards:** when an agent finishes or gets stuck, a black ("MISSION CLEAR") or red ("NEED HELP") card with
+  a domino mask and the agent's name slides across the strip for about 2 s (at most 3 at once).
+- **ALL-OUT ATTACK!:** when every agent (at least 2) is done, the strip splits red and black on a diagonal with the crew
+  as outlined silhouettes for 3 s. Once per round; it re-arms when any agent is no longer done.
+- **TASK STOLEN:** a red banner when one of your Asana targets leaves the list (finished, reassigned or removed all
+  look the same). Never on the first list after a restart, nor after a failed, empty or 50-task (capped) refresh.
+- **Sounds:** Herdr's own `done` and `blocked` sounds with the cards, at most one per 2 s. Mute with
+  `settings.phantom.sounds = false`.
+- **Objectives board:** a small black plate next to the heist board, one dot per target (red overdue or high priority,
+  white to do, grey later or undated); hover to read the titles. Every 45 s, if two or more thieves are idle, up to three
+  walk over for 6 s and comment. It is skipped when the strip is too narrow or there are no targets.
+- **Status bar:** chips and buttons are slanted. The kit cannot skew, so dark wedges at both ends cut the corners.
+- **Not done:** the sidebar headers and tabs belong to Herdr's shipped mods and keep their look.
+
+Events only fire for changes seen after the strip has started: an agent already blocked at launch gets no card.
+
 ## How it behaves
 
 - Clicking a coworker or their desk focuses that agent's terminal.
