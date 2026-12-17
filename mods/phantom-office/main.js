@@ -402,7 +402,6 @@ export default class Office extends View {
         ...(party ? [this.courier(party, counter, courierTrip, g, now, cx)] : []),
         this.kitty(g, cx),
         ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
-        ...this.windowLight(H, g, dark),
         ...this.vignette(W, H),
         ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address])) : []),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
@@ -456,8 +455,7 @@ export default class Office extends View {
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
     let pictures = 0, windows = 0;
-    this.windows = [];
-    const pane = (x) => { this.windows.push({ x, w: 120, sill: 18 + winH }); return D.windowPane(x, 18, 120, winH, s, weather, windows++); };
+    const pane = (x) => D.windowPane(x, 18, 120, winH, s, weather, windows++);
     for (let x = 16, k = 0, side = 0; x < W - 40;) {
       const hit = busy.find(([a, b]) => x + 120 > a && x < b);
       if (hit) { x = hit[1]; continue; }
@@ -559,25 +557,6 @@ export default class Office extends View {
       div().absolute().left(x).top(y).w(w).h(h).child(A.still("emblem-mask", 0, h, k)).loop("opacity", pulse),
       div().absolute().left(x + w / 2 - S).top(y - 10).w(1).h(10).bg("#1a1216"),
     ];
-  }
-
-  // Light through the windows, falling across the room: warm by day, moonlight by night,
-  // with a few motes of dust drifting in it.
-  windowLight(H, g, dark) {
-    const S = g.S, els = [];
-    const tint = dark ? ["#9ab8ff2a", "#9ab8ff00"] : ["#ffd98a3a", "#ffd98a00"];
-    for (const [n, w] of (this.windows ?? []).entries()) {
-      const drop = H - w.sill, lean = drop * 0.45;
-      els.push(div().absolute().left(w.x).top(w.sill).w(w.w + lean).h(drop)
-        .child(shape(0, 0, w.w + lean, drop, [[0.04, 0], [w.w / (w.w + lean) - 0.04, 0], [1, 1], [lean / (w.w + lean), 1]],
-          Background.linear_gradient(180, tint[0], tint[1]))));
-      for (let m = 0; m < 3; m++) {
-        const mx = w.x + 20 + ((n * 37 + m * 41) % (w.w - 20)), my = w.sill + 20 + m * 22;
-        els.push(div().absolute().left(mx).size(S).rounded_full().bg(dark ? "#cfe0ff" : "#fff3c4").opacity(0.5)
-          .loop("top", { from: my, to: my - 18, period: 7000 + m * 1700 + n * 500, easing: "ease-in-out" }));
-      }
-    }
-    return els;
   }
 
   // Light from the screens on the faces of whoever is working at the table.

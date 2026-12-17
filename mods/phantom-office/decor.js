@@ -139,7 +139,7 @@ export function whiteboard(x, y, rows) {
     .child(div().absolute().left(76).top(-1).size(2).rounded_full().bg("#fff3c4"));
 }
 
-// The crew's calling card, stuck to the wall with a dagger over a red card behind it: red
+// The crew's calling card, pinned to the wall over a red card behind it: red
 // corners, and the crew's emblem between two lines of ransom-note letters.
 // While someone is blocked a CAUGHT! stamp flashes across it.
 const CARD_THEME = { accent: "#d01e2c" };
@@ -172,20 +172,9 @@ export function callingCard(x, y, h, caught) {
       .child(cutout(CARD_THEME, "YOUR BUGS", small ? 9 : 11))
       .child(domino())
       .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11)));
-  const dagger = [
-    div().absolute().left(W / 2 - 3).top(-9).size(6).rounded_full().bg("#d4a72c"),
-    div().absolute().left(W / 2 - 2).top(-4).w(4).h(9).bg("#3a0a10"),
-    div().absolute().left(W / 2 - 2).top(-2).w(4).h(1).bg("#8e1a28"),
-    div().absolute().left(W / 2 - 2).top(1).w(4).h(1).bg("#8e1a28"),
-    div().absolute().left(W / 2 - 9).top(5).w(18).h(3).rounded(1).bg("#d4a72c"),
-    div().absolute().left(W / 2 - 2).top(8).w(4).h(12).bg("#c9ccd4"),
-    div().absolute().left(W / 2 - 2).top(8).w(1).h(12).bg("#ffffff"),
-    div().absolute().left(W / 2 - 1).top(20).w(2).h(2).bg("#c9ccd4"),
-  ];
   return div().absolute().left(x).top(y).w(W + 6).h(ch + 14)
     .child(div().absolute().left(5).top(12).w(W).h(ch).bg("#8e1a28"))
     .child(card)
-    .children(dagger)
     .when(caught, (el) => el.child(div().absolute().left(W - 66).top(ch - 8).px(4).rounded(2).bg("#121014ee")
       .border_2().border_color("#ff3b4e").text_size(12).font_bold().text_color("#ff3b4e").child("CAUGHT!")
       .loop("opacity", { from: 0.35, to: 1, period: 600 })));
