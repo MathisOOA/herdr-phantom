@@ -1,6 +1,15 @@
 // Pure label logic for the status bar chips.
 
-const ORDER = ["blocked", "done", "working", "idle"];
+const ORDER = ["blocked", "pending", "done", "working", "idle"];
+
+/**
+ * Agents blocked on a question rather than a permission become "pending": Claude Code's hooks
+ * (~/.claude/hooks/herdr-ask.sh) label the terminal claude.ask=1 while AskUserQuestion is up.
+ */
+export function withPending(agents, terminals) {
+  const asking = new Set(terminals.filter((k) => k.labels?.["claude.ask"]).map((k) => k.address));
+  return agents.map((a) => (a.status === "blocked" && asking.has(a.address) ? { ...a, status: "pending" } : a));
+}
 
 export function agentCountLabel(agents) {
   if (agents.length === 0) return "no agents";

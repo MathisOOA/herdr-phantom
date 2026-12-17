@@ -1,9 +1,9 @@
 // Bottom chip bar: agents, model, branch, spend windows, context, stats, timer, actions.
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, agents, focused, spaces, settings, shared, setShared, run, exec, appHome, checking, window } from "herdr";
+import { theme, agents, terminals, focused, spaces, settings, shared, setShared, run, exec, appHome, checking, window } from "herdr";
 import { slantChip, meter, DISPLAY_FONT } from "./kit/ui.js";
-import { agentCountLabel, ctxLabel, budgetMeter, elapsed, money, singleFlight } from "./lib/chips.js";
+import { agentCountLabel, withPending, ctxLabel, budgetMeter, elapsed, money, singleFlight } from "./lib/chips.js";
 import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor, reconcile } from "./lib/voice.js";
 
 const REFRESH_MS = 60000;
@@ -91,7 +91,7 @@ export default class PhantomStatus extends View {
     const t = theme();
     const f = focused();
     if (!checking() && (f?.cwd ?? null) !== this.cwd) this.refresh(cx);
-    const all = agents();
+    const all = withPending(agents(), terminals());
     const focusedAgent = all.find((a) => a.address === f?.agent) ?? null;
     const isClaude = (focusedAgent?.app ?? "").toLowerCase().includes("claude");
     const current = isClaude ? this.usage?.current ?? null : null;
