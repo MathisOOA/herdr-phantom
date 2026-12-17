@@ -364,7 +364,7 @@ export default class Office extends View {
     const slot = A.SLOT * P;
     const row = [
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
-      ["gear", A.w("gear-locker") * GEAR_SCALE, 10, 1], ["treasure", 66 * S, 4, 2],
+      ["gear", A.w("gear-locker") * GEAR_SCALE, 10, 1], ["treasure", 30 * S, 6, 2],
       ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
       ["couch", A.w("couch-lavender"), 4], ["armchair", A.w("armchair"), 6, 2], ["lamp", A.w("floorlamp"), 6, 3],
       ["tree", A.w("cattree"), 8, 3], ["plantR", A.w("monstera"), 0],
@@ -558,6 +558,7 @@ export default class Office extends View {
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
         ...(list.length ? [] : [this.sign(W, g)]),
         ...(this.allout ? allOutLayer(W, H, this.allout.count) : []),
+        ...this.haul(g),
         ...cardLayer(this.cards, W),
       ]);
   }
@@ -692,7 +693,6 @@ export default class Office extends View {
       A.still("cooler", at.cooler, f),
       A.still("couch-lavender", at.couch, f),
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),
-      ...(at.gear == null ? [] : this.gear(g)),
       ...(at.lamp == null ? [] : [A.still("floorlamp", at.lamp, f)]),
       ...(at.tree == null ? [] : [A.still("cattree", at.tree, f), A.still("t-catbowl", at.tree - 6 * S, f + 5 * S), A.still("t-yarn", at.tree + 30 * S, f + 6 * S)]),
       A.still("monstera", at.plantR, f),
@@ -893,14 +893,15 @@ export default class Office extends View {
     ];
   }
 
-  // The treasure corner, against the back wall between the gear locker and the table: the safe,
-  // and the day's loot heaped beside it. Behind the table and whoever walks past.
+  // The back wall by the door: the gear locker and the safe, where the day's loot is kept:
+  // hover the safe and it swings open, the haul on a card over it.
+  // Behind the table and whoever walks past.
   treasure(g) {
     const S = g.S, base = g.wallBase + 2 * S;
     const safeX = g.at.treasure ?? g.table.x - 70 * S;
     return [
-      ...this.safe(g, Date.now() < (this.safeOpen ?? 0), safeX, base),
-      ...this.lootPile(g, safeX + 30 * S, base),
+      ...(g.at.gear == null ? [] : this.gear(g, base)),
+      ...this.safe(g, this.safeHover || Date.now() < (this.safeOpen ?? 0), safeX, base),
     ];
   }
 
@@ -909,6 +910,7 @@ export default class Office extends View {
   safe(g, open, x, f) {
     const S = g.S;
     const w = 26 * S, h = 30 * S, top = f - h;
+    this.safeBox = { x, y: top, w, h };
     const els = [
       shade(x + w / 2, f - S, w + 6 * S, 6 * S),
       div().absolute().left(x + 2 * S).top(f - 2 * S).w(4 * S).h(2 * S).bg("#15161c"),
@@ -939,6 +941,9 @@ export default class Office extends View {
         div().absolute().left(dx + dw - 4 * S).top(cy0 - 4 * S).w(2 * S).h(8 * S).rounded(S).bg("#c9ccd4").border_1().border_color("#15161c"),
       );
     }
+    // the hover zone: the safe opens on the day's haul
+    els.push(div().id("safe").absolute().left(x - 5 * S).top(top).w(w + 5 * S).h(h).cursor_pointer()
+      .on_hover((hov, cx) => { this.safeHover = hov; cx.notify(); }));
     return els;
   }
 
@@ -989,23 +994,6 @@ export default class Office extends View {
     return [0, 1, 2].map((k) => div().absolute().left(x + ((k + seed) % 3 - 1) * S).w(3 * S).h(3 * S).rounded_full().bg("#f4f1ea")
       .loop("top", { from: y, to: y - 12 * S, period: 2200 + k * 500 + (seed % 400), easing: "ease-out" })
       .loop("opacity", { from: 0.75, to: 0, period: 2200 + k * 500 + (seed % 400), easing: "ease-out" }));
-  }
-
-  // The day's haul, heaped in front of the heist table: a sack, a case, a gold bar or a gem for
-  // each job done today, and a tag with the rest once the heap is full. Gone at midnight.
-  lootPile(g, x0, base) {
-    const S = g.S * 1.2;
-    const count = lootToday(this.loot, dayOf(this.now));
-    if (!count) return [];
-    const pile = lootPile(count);
-    const els = pile.items.map(({ kind, row, col }) => {
-      const x = x0 + col * 8 * S + row * 4 * S, y = base - (row + 1) * 6 * S;
-      return this.lootItem(kind, x, y, S);
-    });
-    els.unshift(div().absolute().left(x0 - 2 * S).top(base - 3 * S).w(36 * S).h(5 * S).rounded_full().bg("#000000").opacity(0.3));
-    if (pile.extra) els.push(div().absolute().left(x0 + 34 * S).top(base - 12 * S).px(3).rounded(3).bg("#121014dd")
-      .border_1().border_color("#d4a72c").text_size(9).font_bold().text_color("#f0c040").child(`+${pile.extra}`));
-    return els;
   }
 
   lootItem(kind, x, y, S) {
@@ -1074,10 +1062,36 @@ export default class Office extends View {
 
   // The gear corner: the crew's open locker (spare masks, rope, a grappling hook, a crowbar, a
   // flashlight, a lockpick roll) with a duffel bag at its foot.
-  gear(g) {
-    const S = g.S, f = g.floorY, x = g.at.gear;
+  gear(g, base) {
+    const S = g.S, x = g.at.gear;
     const w = A.w("gear-locker") * GEAR_SCALE;
-    return [shade(x + w / 2, f - S, w + 4 * S, 7 * S), A.still("gear-locker", x, f, S * GEAR_SCALE)];
+    return [shade(x + w / 2, base - S, w + 4 * S, 6 * S), A.still("gear-locker", x, base, S * GEAR_SCALE)];
+  }
+
+  // Hovering the safe: the day's haul, shown on a card over it.
+  haul(g) {
+    const b = this.safeBox;
+    if (!this.safeHover || !b) return [];
+    const S = g.S;
+    const count = lootToday(this.loot, dayOf(this.now));
+    const k = 1.8, cw = 190, ch = count ? 128 : 54;
+    const x = Math.max(6, b.x + b.w / 2 - cw / 2), y = Math.max(4, b.y - ch - 8);
+    const els = [
+      div().absolute().left(x).top(y).w(cw).h(ch).rounded(4).bg("#121014f2").border_2().border_color("#d01e2c").shadow_lg().p(8)
+        .flex().flex_col().gap(2)
+        .child(div().text_size(9).font_bold().text_color("#d01e2c").child("TODAY'S HAUL"))
+        .child(div().text_size(13).font_bold().text_color("#f0c040")
+          .child(count ? `${count} job${count > 1 ? "s" : ""} pulled off` : "Empty… for now")),
+      div().absolute().left(b.x + b.w / 2 - 4).top(y + ch).size(8).bg("#d01e2c"),
+    ];
+    if (count) {
+      const pile = lootPile(count);
+      const x0 = x + 14, base = y + ch - 8;
+      els.push(...pile.items.map(({ kind, row, col }) => this.lootItem(kind, x0 + col * 8 * S * k + row * 4 * S * k, base - (row + 1) * 6 * S * k, S * k)));
+      if (pile.extra) els.push(div().absolute().left(x0 + 5 * 8 * S * k + 6).top(base - 22).px(4).rounded(3).border_1().border_color("#d4a72c")
+        .text_size(11).font_bold().text_color("#f0c040").child(`+${pile.extra}`));
+    }
+    return els;
   }
   // The surveillance wall: four feeds in a steel frame, one per agent with its tab's name,
   // scanlines, a rolling bar and a blinking REC; NO SIGNAL where there is nobody.
