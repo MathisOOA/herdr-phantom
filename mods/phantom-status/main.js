@@ -71,12 +71,12 @@ export default class PhantomStatus extends View {
     });
   }
 
-  voiceClick() {
+  voiceClick(cx) {
     const action = nextAction(shared(VOICE_KEY) ?? IDLE);
     if (action === "ignore") return;
     this.voiceMsg = null;
     const script = `${appHome()}/mods/phantom-status/bin/voice.sh`;
-    this.cx.spawn(async (cx) => {
+    cx.spawn(async (cx) => {
       try {
         if (action === "start") {
           const r = await exec("sh", [script, "start"], { timeout: 15000 });
@@ -100,7 +100,6 @@ export default class PhantomStatus extends View {
   }
 
   render(cx) {
-    this.cx = cx;
     const t = theme();
     const f = focused();
     if (!checking() && (f?.cwd ?? null) !== this.cwd) this.refresh(cx);
@@ -123,7 +122,7 @@ export default class PhantomStatus extends View {
       .hover((st) => st.bg("#ff2a31")).child(glyph).on_click(onClick);
 
     const voice = shared(VOICE_KEY) ?? IDLE;
-    const mic = square("st-voice", voice === TRANSCRIBING ? "…" : voice === RECORDING ? "■" : "●", () => this.voiceClick())
+    const mic = square("st-voice", voice === TRANSCRIBING ? "…" : voice === RECORDING ? "■" : "●", (_e, cx) => this.voiceClick(cx))
       .when(voice === RECORDING, (e) => e.bg(t.foreground).text_color("#ff2a31").loop("opacity", { from: 0.45, to: 1, period: 900 }))
       .when(voice === TRANSCRIBING, (e) => e.bg(t.surface).text_color(t.dim));
 

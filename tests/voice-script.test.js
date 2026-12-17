@@ -22,8 +22,10 @@ while :; do sleep 0.1; done`);
   bin("whisper", `echo "$@" > "${t}/whisper-args.txt"
 echo "whisper noise" >&2
 printf '%s' "$FAKE_TRANSCRIPT"`);
-  bin("pbcopy", `cat > "${t}/clipboard.txt"`);
-  bin("pbpaste", `cat "${t}/clipboard.txt" 2>/dev/null`);
+  bin("pbcopy", `echo "\${LC_ALL:-unset}" > "${t}/locale-copy.txt"
+cat > "${t}/clipboard.txt"`);
+  bin("pbpaste", `echo "\${LC_ALL:-unset}" > "${t}/locale-paste.txt"
+cat "${t}/clipboard.txt" 2>/dev/null`);
   writeFileSync(join(t, "model.bin"), "x");
   writeFileSync(join(t, "clipboard.txt"), "old clipboard");
   const env = {
@@ -152,4 +154,13 @@ test("start and stop exit 6 while another stop is transcribing, and the lock is 
   assert.equal(s.run("stop").code, 0);
   assert.ok(!existsSync(join(s.home, "stop.lock")));
   assert.equal(s.run("start").code, 0);
+});
+
+test("pbcopy and pbpaste run with a UTF-8 locale even when the caller has none, so accents survive", () => {
+  const s = setup(" hâte é à ç");
+  s.run("start");
+  assert.equal(s.run("stop").out.trim(), "hâte é à ç");
+  assert.match(s.read("locale-copy.txt"), /UTF-8/);
+  assert.match(s.read("locale-paste.txt"), /UTF-8/);
+  s.run("restore");
 });
