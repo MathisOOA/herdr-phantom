@@ -58,7 +58,8 @@ EYES_LOWEST = {("jazz", "drink")}
 LOCKED = {("pops", "nap")}
 # The mask's top row, frame by frame (sprite px from the frame's top), read off the originals
 # where the search for the eyes loses them: Berry's fringe and big eyes sit at the face's edges,
-# her head tips back to sip, she dozes with her eyes low and blinks mid-wave. The mask spans
+# her head tips back to sip, she dozes with her eyes low and blinks mid-wave; Jazz's and Plum's
+# brows pass for lashes, and their shut eyes for a mouth. The mask spans
 # EYES' rows from there, so it covers the eyes in every frame, open or shut.
 MASK_TOP = {
     ("berry", ""): [19],
@@ -68,6 +69,20 @@ MASK_TOP = {
     ("berry", "cheer"): [20, 18, 19, 19, 17, 18, 20],
     ("berry", "help"): [19, 18, 18, 18, 18, 18, 18, 18],
     ("berry", "walk"): [20, 20, 19, 19, 20, 20, 19, 19],
+    ("jazz", ""): [17],
+    ("jazz", "type"): [20] * 6,
+    ("jazz", "drink"): [20, 20, 20, 19, 18, 20, 21],
+    ("jazz", "nap"): [22, 21, 20, 19, 17, 19, 20, 21],
+    ("jazz", "cheer"): [21, 19, 17, 17, 18, 17, 19],
+    ("jazz", "help"): [19, 17, 16, 16, 16, 16, 16, 17],
+    ("jazz", "walk"): [18, 19, 18, 17, 18, 19, 18, 17],
+    ("plum", ""): [16],
+    ("plum", "type"): [17] * 6,
+    ("plum", "drink"): [17, 16, 15, 15, 15, 17, 18],
+    ("plum", "nap"): [19, 19, 18, 18, 17, 18, 18, 19],
+    ("plum", "cheer"): [19, 15, 16, 16, 15, 14, 16],
+    ("plum", "help"): [15, 14, 14, 14, 15, 14, 14, 14],
+    ("plum", "walk"): [15, 15, 15, 15, 15, 15, 15, 16],
 }
 HOODS = {"kuma", "mochi", "ribbit"}
 # Thieves in glasses: the frames look like lashes and the lenses are not skin, so the mask stays
