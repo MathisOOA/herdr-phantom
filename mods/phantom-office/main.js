@@ -1070,22 +1070,19 @@ export default class Office extends View {
     const top = g.table.top;
     const els = [];
     if (s.kind === "behind") {
-      const lx = s.x - 3 * S; // off to one side, so the face shows over it
-      els.push(
-        div().absolute().left(lx).top(top - 9 * S).w(17 * S).h(9 * S).rounded(S).bg("#1d1a22").border_1().border_color("#3a3540")
-          .child(div().absolute().left(6 * S).top(3 * S).w(5 * S).h(2 * S).rounded(S).bg("#d01e2c"))
-          .when(Boolean(glow), (el) => el.child(div().absolute().left(0).top(0).w_full().h(S).bg(glow))),
-        div().absolute().left(lx - 2 * S).top(top - S).w(21 * S).h(S).bg("#4a4550"),
-      );
+      // seen from behind, off to one side so the face shows over it; each agent keeps its lid
+      const lx = s.x - 5 * S;
+      const lid = `laptop-back-${a ? A.hashOf(a.address) % 3 : i % 3}`;
+      if (glow) els.push(div().absolute().left(lx + 2 * S).top(top - 18 * S).w(18 * S).h(8 * S).rounded(4 * S).bg(glow).opacity(0.3));
+      els.push(A.still(lid, lx, top + S));
+      if (glow) els.push(div().absolute().left(lx + 3 * S).top(top - 14 * S).w(16 * S).h(S).bg(glow).opacity(0.9));
     } else {
-      const dir = s.face; // the laptop opens away from whoever sits at it
-      const base = s.kind === "left" ? g.table.x + 2 * S : g.table.x + g.table.w - 18 * S;
-      const lid = s.kind === "left" ? base + 15 * S : base;
-      els.push(
-        div().absolute().left(base).top(top - 2 * S).w(16 * S).h(2 * S).bg("#4a4550"),
-        div().absolute().left(lid).top(top - 13 * S).w(2 * S).h(12 * S).bg("#1d1a22"),
-        ...(glow ? [div().absolute().left(lid - dir * 6 * S).top(top - 14 * S).w(6 * S).h(12 * S).rounded(3 * S).bg(glow).opacity(0.35)] : []),
-      );
+      // side-on at the ends: the screen faces whoever sits there, its light spilling their way
+      const dir = s.face;
+      const base = s.kind === "left" ? g.table.x + 2 * S : g.table.x + g.table.w - 20 * S;
+      const lid = s.kind === "left" ? base + 16 * S : base + 3 * S;
+      if (glow) els.push(div().absolute().left(lid - (dir > 0 ? 0 : 7 * S)).top(top - 14 * S).w(7 * S).h(12 * S).rounded(3 * S).bg(glow).opacity(0.35));
+      els.push(A.still(s.kind === "left" ? "laptop-side-l" : "laptop-side", base, top + S));
       if (branch) els.push(this.sticky(branch, base, top + 6 * S));
     }
     if (a) {

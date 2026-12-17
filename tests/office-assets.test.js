@@ -76,3 +76,8 @@ test("the hideout bar exists", () => {
   const fixture = { bar: "bar-counter" };
   assert.ok(existsSync(asset(fixture.bar, "png")), `missing ${fixture.bar}.png`);
 });
+
+test("the crew's laptops exist, from behind and side-on", () => {
+  const fixture = { names: ["laptop-back-0", "laptop-back-1", "laptop-back-2", "laptop-side", "laptop-side-l"] };
+  for (const name of fixture.names) assert.ok(existsSync(asset(name, "png")), `missing ${name}.png`);
+});

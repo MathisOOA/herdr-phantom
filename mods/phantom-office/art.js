@@ -15,6 +15,10 @@ SIZE["emblem-mask"] = [34, 17];
 SIZE["gear-locker"] = [50, 54];
 // The hideout bar (made by tools/hideout-bar.py).
 SIZE["bar-counter"] = [60, 66];
+// The crew's laptops (made by tools/laptops.py).
+for (const k of [0, 1, 2]) SIZE[`laptop-back-${k}`] = [22, 15];
+SIZE["laptop-side"] = [20, 16];
+SIZE["laptop-side-l"] = [20, 16];
 
 // Typing facing left, for the heist table's right end: the same loop flipped, so the point
 // between the feet moves to the other side of the picture.
