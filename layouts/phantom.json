@@ -410,7 +410,7 @@
                           "id": "files",
                           "type": "block",
                           "content": {
-                            "mod": "files",
+                            "mod": "phantom-files",
                             "props": {
                               "bare": true
                             }
@@ -420,7 +420,7 @@
                           "id": "changes",
                           "type": "block",
                           "content": {
-                            "mod": "changes",
+                            "mod": "phantom-changes",
                             "props": {
                               "bare": true
                             }
