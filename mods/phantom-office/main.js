@@ -12,6 +12,7 @@ import * as A from "./art.js";
 import * as D from "./decor.js";
 import { fitScale, logicalSize } from "./fit.js";
 import * as T from "./table.js";
+import { withPending } from "./pending.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
@@ -468,13 +469,15 @@ export default class Office extends View {
     els.push(D.door(g.doorX, g.wallBase, now < (this.doorUntil ?? 0)));
     if (g.at.umbrellas != null) els.push(D.against("umbrellas", g.at.umbrellas, base));
     els.push(D.clock(clockX, 16, clock(this.now)));
-    const count = (st) => list.filter((a) => a.status === st).length;
+    const board = withPending(list, all);
+    const count = (st) => board.filter((a) => a.status === st).length;
     const napping = list.filter((a) => this.at[a.address]?.spot === "couch").length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
     els.push(D.whiteboard(zoneX, 14, [
       ["#1d4f9a", `ON THE JOB  ${count("working")}`],
       ["#1f7a3e", `STOLEN      ${count("done")}`],
       ["#c0141f", `CORNERED    ${count("blocked")}`],
+      ["#6b3fa0", `NEED INTEL  ${count("pending")}`, count("pending") > 0],
       ["#5a4a5c", `LAYING LOW  ${count("idle") - napping}`],
       ["#5a2c6b", `ASLEEP      ${napping}`, napping > 0],
       ["#a0521e", `ROOKIES     ${interns}`, interns > 0],
