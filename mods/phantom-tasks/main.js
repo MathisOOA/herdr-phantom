@@ -3,7 +3,7 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, appHome, readTextFile, exec, checking, window, shared, setShared, nextCommand } from "herdr";
 import { cutout, slantChip, label, DISPLAY_FONT, PAPER } from "./kit/ui.js";
-import { filterTasks, counts, groupForDisplay, isOverdue, panelView } from "./lib/tasks.js";
+import { filterTasks, counts, groupForDisplay, isOverdue, panelView, isComplete } from "./lib/tasks.js";
 import { fetchAsana } from "./sources/asana.js";
 
 const SOURCES = { asana: fetchAsana };
@@ -58,6 +58,7 @@ export default class PhantomTasks extends View {
         this.sections = r.sections;
         this.cache = { tasks: r.tasks, at: Date.now() };
         localStorage.setItem(CACHE_KEY, JSON.stringify(this.cache));
+        if (isComplete(r.tasks)) setShared("phantom.targets", r.tasks.map((t) => ({ id: t.id, title: t.title, due: t.due, bucket: t.bucket, priority: t.priority ?? null })));
       }
       cx.notify();
     });
