@@ -62,7 +62,7 @@ const PICTURES = [["pic-boat", "THE GETAWAY"], ["pic-cat"], ["pic-rocket", "NO T
 const WALL_FURNITURE = ["bookshelf", "fishtank", "claw", "vending", "fridge", "arcade", "lemontree", "printer", "snackcart", "coatrack", "armchair", "globe", "bonsai", "teatable", "catbox", "palm"];
 const HANGING = ["hang-ivy", "hang-pink"];
 // How wide the press round WHO ARE THEY? is: the clipping, the front page and the small one.
-const PRESS_W = 160;
+const PRESS_W = 156;
 
 // Headlines on the newspaper clippings pinned between things on the wall.
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
@@ -708,10 +708,13 @@ export default class Office extends View {
       const clipX = Math.round(gearX + gearW / 2 - 38);
       this.clipsAt.push(clipX + 36);
       // the press about the crew, if it fits before the card; else the clipping alone
+      // centred between the gear locker and the calling card (its left part over the locker's
+      // top stays high; only what hangs right of the locker goes lower)
       let after = clipX + 76;
-      if (clipX + PRESS_W <= cardX - 16) {
-        els.push(...this.press(clipX));
-        after = clipX + PRESS_W;
+      const pressX = Math.round(Math.max(clipX, Math.min(cardX - 16 - PRESS_W, (gearX + gearW + cardX - 16) / 2 - PRESS_W / 2)));
+      if (pressX + PRESS_W <= cardX - 16) {
+        els.push(...this.press(pressX));
+        after = pressX + PRESS_W;
       } else els.push(this.clipping(clipX, 30, CLIPPINGS[0]));
       // and in what's left before the card, the star's portrait, the video wall or a picture
       const third = specials.length ? { w: 120, draw: (x) => specials.shift()(x) }
@@ -760,7 +763,12 @@ export default class Office extends View {
       // Next to the investigation board, the surveillance wall.
       // the first one is the whole press about the crew, when nothing on the wall is in its way
       const pressHere = k === 0 && !busy.some(([a, b]) => gap - 36 + PRESS_W > a && gap + 30 < b) && gap - 36 + PRESS_W < W - 8;
-      if (pressHere) { this.clipsAt.push(gap); els.push(...this.press(gap - 36)); busy.push([gap + 30, gap - 36 + PRESS_W]); }
+      if (pressHere) {
+        // centred between the gear locker and the calling card when there is a locker
+        const px = gearX == null ? gap - 36
+          : Math.round(Math.max(gap - 36, Math.min(cardX - 8 - PRESS_W, (gearX + gearW + cardX) / 2 - PRESS_W / 2)));
+        this.clipsAt.push(gap); els.push(...this.press(px)); busy.push([gap + 30, px + PRESS_W]);
+      }
       else {
         if (k % 2 === 0 && !busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end) this.clipsAt.push(gap);
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
@@ -899,24 +907,30 @@ export default class Office extends View {
       .child(div().absolute().left(28).top(-3).size(6).rounded_full().bg("#d01e2c"));
   }
 
-  // The press about the crew, from x (over the gear locker), pinned up like a collage: the front
-  // page high over the locker, WHO ARE THEY? lower on its right, over its edge but under its
-  // headline, and the small NO TRACE pinned across both at the bottom, under the photo.
-  // Nothing hangs low enough to touch the locker.
+  // The press about the crew, from x, pinned up like a collage: the front page high on the left,
+  // WHO ARE THEY? lower on its right (over its edge, under its headline), the small NO TRACE
+  // across both under the photo, and JAPAN NEW HEROES pinned lowest, over NO TRACE's foot.
+  // Only the front page may sit over the gear locker, and it stays high.
   press(x) {
-    return [this.frontPage(x + 6, 16), this.clipping(x + 86, 46, CLIPPINGS[0]), this.smallClip(x + 52, 68, "NO TRACE")];
+    return [
+      this.frontPage(x, 16),
+      this.clipping(x + 80, 42, CLIPPINGS[0]),
+      this.smallClip(x + 44, 66, "NO TRACE", 50, 2),
+      this.smallClip(x + 22, 86, "JAPAN NEW HEROES", 78, 3),
+    ];
   }
 
   // A small clipping: a short headline over three lines of print, a red pin.
-  smallClip(x, y, headline) {
+  smallClip(x, y, headline, w = 50, rows = 2) {
     const lines = (n, w) => Array.from({ length: n }, (_, k) => div().h(2).w(k === n - 1 ? w * 0.55 : w).bg("#8a8378"));
-    return div().absolute().left(x).top(y).w(52).h(26)
-      .child(div().absolute().left(2).top(2).w(50).h(24).bg("#00000055"))
-      .child(div().absolute().left(0).top(0).w(50).h(24).bg("#e9e1cd").p(3).flex().flex_col().gap(2).overflow_hidden()
+    const h = 14 + rows * 4;
+    return div().absolute().left(x).top(y).w(w + 2).h(h + 2)
+      .child(div().absolute().left(2).top(2).w(w).h(h).bg("#00000055"))
+      .child(div().absolute().left(0).top(0).w(w).h(h).bg("#e9e1cd").p(3).flex().flex_col().gap(2).overflow_hidden()
         .child(div().text_size(6).font_bold().text_color("#121014").whitespace_nowrap().child(headline))
-        .child(div().h(1).w(44).bg("#121014"))
-        .children(lines(2, 44)))
-      .child(div().absolute().left(22).top(-3).size(5).rounded_full().bg("#d01e2c"));
+        .child(div().h(1).w(w - 6).bg("#121014"))
+        .children(lines(rows, w - 6)))
+      .child(div().absolute().left(Math.round(w / 2) - 3).top(-3).size(5).rounded_full().bg("#d01e2c"));
   }
 
   // A front page about the crew, pinned at a slight angle: PHANTOM THIEVES over a photo of the
