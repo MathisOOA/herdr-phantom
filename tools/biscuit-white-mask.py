@@ -1,7 +1,7 @@
 """Give Biscuit a dark-haired, white-masked look: a white domino mask and near-black hair,
 keeping the black outfit and the red gloves. Recolours Biscuit's existing sprites in place.
 
-    uv run --with pillow python tools/biscuit-white-mask.py mods/phantom-office/assets
+    uv run --with pillow python tools/biscuit-white-mask.py SRC DST   # SRC: the sprites with the old red band (git 74b5ba4), DST: the assets folder
 """
 import colorsys, os, sys
 from PIL import Image
@@ -37,28 +37,48 @@ def blobs(px, W, H, test):
     return out
 
 def restyle(small):
+    """Paint the white mask over the eyes (wherever the old red band sat in this frame) and darken the hair."""
     px, (W, H) = small.load(), small.size
+    orig = small.copy().load()
     reds = [c for c in blobs(px, W, H, is_red) if min(y for _, y in c) < H * 0.6]
-    # the mask is a horizontal band the eyes cut into pieces; the gloves are small blobs lower down
     anchor = max(reds, key=lambda c: (max(x for x, _ in c) - min(x for x, _ in c), len(c))) if reds else None
     if anchor:
         ys = [y for _, y in anchor]; top, bottom = min(ys), max(ys)
-        for comp in reds:
-            cy = sum(y for _, y in comp) / len(comp)
-            if top <= cy <= bottom + 0.5:
-                for x, y in comp: px[x, y] = ramp(MASK, px[x, y], 20, 110)
+        band = [c for c in reds if top <= sum(y for _, y in c) / len(c) <= bottom + 0.5]
+        x0 = min(x for c in band for x, _ in c) - 1
+        x1 = max(x for c in band for x, _ in c) + 1
     else:
-        top = int(H * 0.45)
-    for y in range(min(top + 3, H)):
+        top = bottom = int(H * 0.45); x0, x1 = 0, -1
+    def eyes(y):  # pupils (dark, not hair) or eye whites in this row, inside the band's width
+        n = 0
+        for x in range(max(0, x0 + 2), min(W, x1 - 1)):
+            c = orig[x, y]
+            if c[3] < 200 or is_hair(c) or is_red(c): continue
+            h, sat, _ = hsv(c)
+            if lum(c) < 55 or (0.5 <= h <= 0.9 and sat > 0.1) or (lum(c) > 240 and sat < 0.1): n += 1
+        return n >= 2
+    if anchor:  # the band must reach every eye row, whatever the pose
+        for _ in range(2):
+            if top > 0 and eyes(top - 1): top -= 1
+            else: break
+        for _ in range(2):
+            if bottom < H - 1 and eyes(bottom + 1): bottom += 1
+            else: break
+    for y in range(min(top + 3, H)):  # hair first, so the mask never takes a hair pixel
         for x in range(W):
             if px[x, y][3] >= 200 and is_hair(px[x, y]): px[x, y] = ramp(HAIR, px[x, y], 25, 150)
+    for y in range(top, bottom + 1):  # then the mask: solid over the eyes, shaded top to bottom
+        shade = MASK[3] if y == top else MASK[2] if y < bottom else MASK[1]
+        shade = tuple(int(shade[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
+        for x in range(max(0, x0 + 1), min(W, x1)):  # every opaque pixel between the band's ends, pupils included
+            if orig[x, y][3] >= 200: px[x, y] = shade
     return small
 
-def main(dst):
-    for name in sorted(os.listdir(dst)):
+def main(src, dst):
+    for name in sorted(os.listdir(src)):
         if not name.startswith("p-biscuit"): continue
         path = f"{dst}/{name}"
-        im = Image.open(path)
+        im = Image.open(f"{src}/{name}")
         fr = []
         for i in range(getattr(im, "n_frames", 1)):
             im.seek(i)
@@ -71,4 +91,4 @@ def main(dst):
         print("restyled", name, len(fr), "frame(s)")
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2])
