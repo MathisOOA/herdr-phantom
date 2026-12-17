@@ -4,11 +4,12 @@ import { div } from "gpui-kit";
 import { run } from "herdr";
 import * as A from "./art.js";
 
-const TRIM = "#fffaf2";
-const TRIM_SHADE = "#e6d2b8";
+const TRIM = "#4a2c1c";
+const TRIM_SHADE = "#2a170d";
 const INK = "#5b4a5e";
 const PAPER = "#fffdf8";
-const CURTAINS = [["#f9bfd0", "#ee9db5"], ["#bfe8d4", "#98d4b9"], ["#d3c4f5", "#b7a3e8"], ["#fbe3a0", "#f0cd72"]];
+const CURTAINS = [["#8e1a28", "#5a0f1b"], ["#2a2030", "#151018"], ["#8e1a28", "#5a0f1b"], ["#4a2a5a", "#2c1838"]];
+const NEON = ["#ff3b5c", "#ff9f1c", "#36e2ff", "#ff4fd8"];
 const SILL_POTS = ["pot-tulip", "pot-sunflower", "pot-succulent"];
 
 // A window: sky and weather behind white trim, curtains tied back, a flower on the sill.
@@ -22,6 +23,7 @@ export function windowPane(x, y, w, h, sky, weather, k = 0) {
       div().absolute().left(sx).top(sy).size(2).bg("#fff7d6").loop("opacity", { from: 0.3, to: 1, period: 1800 + sx * 20 }))))
     .when(Boolean(sky.stars) || dayish, (el) => el.child(div().absolute().left(w - 44).top(8).size(14).rounded_full().bg(sky.stars ? "#f6f0d2" : "#ffe58a")))
     .when(dayish && weather !== "clouds", (el) => el.children(cloud(18, 14, 0.9)))
+    .children(skyline(w, h, k, Boolean(sky.stars)))
     .children(weatherIn(weather, w, h))
     .child(div().absolute().left((w - 8) / 2 - 2).top(0).w(4).h_full().bg(TRIM))
     .child(div().absolute().left(0).top((h - 8) / 2 - 2).w_full().h(4).bg(TRIM));
@@ -34,6 +36,28 @@ export function windowPane(x, y, w, h, sky, weather, k = 0) {
     .child(glass).child(drape(true)).child(drape(false)).child(valance)
     .child(div().absolute().left(-6).top(h - 4).w(w + 12).h(7).rounded(3).bg(TRIM).border_1().border_color(TRIM_SHADE))
     .child(A.still(pot, w - A.w(pot) - 16, h - 3));
+}
+
+// The city across the alley: dark blocks with lit windows, and a neon sign that flickers.
+function skyline(w, h, k, night) {
+  const r = (n) => ((k + 3) * 2654435761 * (n + 1)) >>> 0;
+  const els = [];
+  for (let x = -4, i = 0; x < w; i++) {
+    const bw = 14 + (r(i) % 14), bh = h * (0.25 + (r(i + 9) % 40) / 100);
+    const top = h - bh;
+    const block = div().absolute().left(x).top(top).w(bw).h(bh).bg(i % 2 ? "#1a1424" : "#221a2e");
+    for (let wy = top + 4; wy < h - 4; wy += 6)
+      for (let wx = x + 3; wx < x + bw - 3; wx += 5)
+        if (r(wx * 31 + wy) % 3 === 0) els.push(div().absolute().left(wx).top(wy).w(2).h(2).bg(night ? "#ffd46b" : "#8a8098").opacity(night ? 0.9 : 0.6));
+    els.unshift(block);
+    if (i === 1 + (k % 2)) {
+      const c = NEON[k % NEON.length];
+      els.push(div().absolute().left(x + 2).top(top - 9).w(bw - 4).h(7).rounded(2).border_1().border_color(c).bg("#00000066")
+        .loop("opacity", { from: 0.45, to: 1, period: 2300 + k * 400 }));
+    }
+    x += bw + 1;
+  }
+  return els;
 }
 
 // A small puffy cloud at (x, y).
@@ -92,26 +116,27 @@ export function clock(x, y, text) {
       .text_size(S >= 3 ? 11 : 8).font_bold().text_color(INK).child(text));
 }
 
+// The heist board: cork, pinned index cards, and red string between the pins.
 export function whiteboard(x, y, rows) {
-  return div().absolute().left(x).top(y).w(150)
-    .child(div().w(150).p(6).pt(8).bg(PAPER).border_3().border_color("#c9d3e6").rounded(8)
-      .flex().flex_col().text_size(10).font_bold()
-      .children(rows.filter(([, , show]) => show !== false).map(([color, text]) => div().text_color(color).child(text))))
-    .child(div().absolute().left(20).bottom(-4).w(110).h(5).rounded(2).bg("#b9c4da"))
-    .child(div().absolute().left(34).bottom(-2).w(14).h(4).rounded(2).bg("#f08fa8"))
-    .child(div().absolute().left(52).bottom(-2).w(14).h(4).rounded(2).bg("#7fb8f0"))
-    .child(A.still("t-heart", 150 - A.w("t-heart") - 2, A.h("t-heart") - 5))
-    .child(A.still("t-star", 150 - A.w("t-heart") - A.w("t-star") - 2, A.h("t-star") - 6));
+  const shown = rows.filter(([, , show]) => show !== false);
+  return div().absolute().left(x).top(y).w(156)
+    .child(div().w(156).p(6).pt(9).bg("#8a5a36").border_3().border_color("#3e2414").rounded(3)
+      .flex().flex_col().gap(1).text_size(10).font_bold()
+      .child(div().text_size(8).text_color("#fff3d6").child("THE HEIST BOARD"))
+      .children(shown.map(([color, text], k) => div().px(4).bg(k % 2 ? "#fff8e8" : "#f3e6c8").text_color(color).child(text))))
+    .child(div().absolute().left(12).top(4).size(6).rounded_full().bg("#e02a3a"))
+    .child(div().absolute().left(138).top(4).size(6).rounded_full().bg("#e02a3a"))
+    .child(div().absolute().left(15).top(6).w(126).h(1).bg("#e02a3a"));
 }
 
 // "DAYS SINCE LAST INCIDENT", flipped back to a blinking 0 while someone is blocked.
 export function incidentSign(x, y, h, days, now) {
-  return div().absolute().left(x).top(y).w(96).h(Math.min(h, 96)).p(5).bg("#ffe58a").border_3().border_color("#e9b949").rounded(10)
-    .flex().flex_col().items_center().justify_between().text_color("#7a5a16")
+  return div().absolute().left(x).top(y).w(96).h(Math.min(h, 96)).p(5).bg("#111014").border_3().border_color("#d01e2c").rounded(2)
+    .flex().flex_col().items_center().justify_between().text_color("#ffffff")
     .child(div().text_size(8).font_bold().child("DAYS SINCE LAST"))
-    .child(div().px(9).rounded(6).bg("#4a3f5c").text_size(24).font_bold().text_color(now ? "#ff8a8a" : "#9dffb4")
+    .child(div().px(9).rounded(2).bg("#d01e2c").text_size(24).font_bold().text_color(now ? "#ffe14a" : "#ffffff")
       .child(String(now ? 0 : days)).when(now, (el) => el.loop("opacity", { from: 0.35, to: 1, period: 600 })))
-    .child(div().text_size(8).font_bold().child("INCIDENT"));
+    .child(div().text_size(8).font_bold().child("CLOSE CALL"));
 }
 
 // A person's face in a box w wide: the top of their portrait sprite, `s` px per sprite pixel.
@@ -120,17 +145,16 @@ function face(who, w, s) {
   return A.still(name, (w - A.w(name, s)) / 2, 2 * s + A.h(name, s), s);
 }
 
-// A gold-framed portrait of the busiest agent.
+// A wanted poster for the busiest agent, pinned up by the crew itself.
 export function portrait(x, y, h, who) {
-  const inner = Math.min(h - 30, 56);
-  return div().absolute().left(x - 6).top(y).w(96).flex().flex_col().items_center().gap(2)
-    .child(div().relative().w(72).h(inner + 8).rounded(6).bg("#f3cd6a").border_2().border_color("#cf9f3c")
-      .child(div().absolute().left(4).top(4).w(60).h(inner - 4).rounded(3).overflow_hidden().bg("#bfe6f7")
-        .child(who ? face(who.who, 60, 2) : div().size_full().flex().items_center().justify_center().text_size(18).text_color("#ffffff").child("?")))
-      .child(A.still("t-star", 72 - A.w("t-star") + 5, A.h("t-star") - 6)))
-    .child(div().w(96).py(1).rounded(4).bg("#f6d98a").border_1().border_color("#d9b45a").flex().flex_col().items_center().text_color("#6b4a1e")
-      .child(div().text_size(7).font_bold().child("EMPLOYEE OF THE MONTH"))
-      .child(div().max_w(90).truncate().text_size(8).child(who?.name ?? "vacant")));
+  const inner = Math.min(h - 34, 56);
+  return div().absolute().left(x - 6).top(y).w(84).py(3).bg("#efe0bd").border_1().border_color("#a8885a")
+    .flex().flex_col().items_center().gap(2).text_color("#3a1d12")
+    .child(div().text_size(11).font_bold().child("WANTED"))
+    .child(div().relative().w(60).h(inner).overflow_hidden().bg("#c9b48a").border_1().border_color("#3a1d12")
+      .child(who ? face(who.who, 60, 2) : div().size_full().flex().items_center().justify_center().text_size(18).text_color("#3a1d12").child("?")))
+    .child(div().max_w(78).truncate().text_size(8).font_bold().child(who?.name ?? "at large"))
+    .child(div().absolute().left(38).top(-3).size(6).rounded_full().bg("#d01e2c"));
 }
 
 // A call on the wall with everyone working from another machine: each tile shows how
@@ -166,17 +190,16 @@ export function door(x, base, open) {
   const S = A.S;
   const w = A.w("door"), h = A.h("door");
   return div().absolute().left(x).top(base - h).w(w).h(h)
-    .child(div().absolute().left(w / 2 - 22).top(-24).w(44).h(18).rounded(5).bg("#4fb477").border_2().border_color("#e9fff0")
-      .flex().items_center().justify_center().text_size(10).font_bold().text_color("#ffffff").child("EXIT"))
+    .child(div().absolute().left(w / 2 - 22).top(-24).w(44).h(18).rounded(3).bg("#1a0a0d").border_2().border_color("#ff3b4e")
+      .flex().items_center().justify_center().text_size(10).font_bold().text_color("#ff6b7a").child("EXIT").loop("opacity", { from: 0.7, to: 1, period: 2600 }))
     .child(A.still("door", 0, h))
     .when(open, (el) => el
       .child(div().absolute().left(4 * S).top(4 * S).w(26 * S).h(54 * S).bg("#3a2c36"))
       .child(div().absolute().left(4 * S).top(50 * S).w(26 * S).h(8 * S).bg("#5a4650")));
 }
 
-export function stringLights(W, y) {
-  const colors = ["#f07a7a", "#f6cf5a", "#7ad68f", "#6aa9f0"];
-  const els = [div().absolute().left(0).top(y).w(W).h(1).bg("#5a7a5a")];
+export function stringLights(W, y, colors = ["#f07a7a", "#f6cf5a", "#7ad68f", "#6aa9f0"]) {
+  const els = [div().absolute().left(0).top(y).w(W).h(1).bg("#2a1a12")];
   for (let x = 14, k = 0; x < W; x += 28, k++)
     els.push(div().absolute().left(x).top(y + 1).w(5).h(7).rounded(3).bg(colors[k % 4])
       .loop("opacity", { from: k % 2 ? 0.35 : 1, to: k % 2 ? 1 : 0.35, period: 1600 }));

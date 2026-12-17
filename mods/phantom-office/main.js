@@ -10,6 +10,7 @@ import { View, div, svg } from "gpui-kit";
 import { agents, terminals, spaces, panes, shared, run, setAgentOrder } from "herdr";
 import * as A from "./art.js";
 import * as D from "./decor.js";
+import { fitScale } from "./fit.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
@@ -26,12 +27,12 @@ const COUCH_SEATS = 2;
 const MIN_DESKS = 3;
 const FRONT_ROW = 6;
 const DAY = 86400000;
-const CHAT = ["…", "☕", "lgtm", "standup?", "🍩", "ship it", "nice", "brb", "tabs > spaces", "🎉", "coffee?", "hmm"];
+const CHAT = ["…", "☕", "next target?", "🎭", "showtime", "clean job", "brb", "stay low", "🗝️", "curry?", "no trace", "hmm"];
 const PIZZA_CHAT = ["🍕", "nom", "pizza!", "🍕", "best day", "nom nom"];
 const CODE = ["#7fd1b9", "#f2b866", "#9aa8ff", "#e88fb0"];
 const CONFETTI = ["#e05252", "#e0b43d", "#58b368", "#3d8be0", "#9b6bdc", "#e05c8c"];
 // Pictures on the wall; some have something to say.
-const PICTURES = [["pic-boat", "SHIP IT"], ["pic-cat"], ["pic-rocket", "LGTM"], ["pic-rainbow"], ["pic-heart", "BE KIND TO\nYOUR AGENTS"], ["pic-sun"], ["pic-duck", "push --force?\nno."], ["pic-pizza"]];
+const PICTURES = [["pic-boat", "THE GETAWAY"], ["pic-cat"], ["pic-rocket", "NO TRACE"], ["pic-rainbow"], ["pic-heart", "NOBODY GETS\nLEFT BEHIND"], ["pic-sun"], ["pic-duck", "push --force?\nno."], ["pic-pizza"]];
 // What fills the wall either side of the room when the strip is wide, in this order.
 const WALL_FURNITURE = ["bookshelf", "fishtank", "claw", "vending", "fridge", "arcade", "lemontree", "printer", "snackcart", "coatrack", "armchair", "globe", "bonsai", "teatable", "catbox", "palm"];
 const HANGING = ["hang-ivy", "hang-pink"];
@@ -274,8 +275,10 @@ export default class Office extends View {
     setAgentOrder(list.map((a) => a.address));
 
     // Whole sprite pixels where the strip allows: 2px each by default, 3px when it's tall.
-    A.setScale(H < 210 ? 3 : H < 330 ? 4 : 6);
+    // Then smaller, if the whole room (desks to couch) would not fit across the strip.
     const deskCount = Math.max(MIN_DESKS, here.length, ...Object.values(this.desk).map((i) => i + 1));
+    const p = fitScale(W, H, (p) => { A.setScale(p); return this.geometry(W, H, deskCount).end; });
+    A.setScale(p);
     const g = (this.g = this.geometry(W, H, deskCount));
     this.seat(here, g.door, cx);
     this.cast(list);
@@ -347,7 +350,7 @@ export default class Office extends View {
     const hovered = here.find((a) => a.address === this.hovered);
     this.started = true;
 
-    return div().id("office").size_full().relative().overflow_hidden().bg("#f8ecdb")
+    return div().id("office").size_full().relative().overflow_hidden().bg("#2b1d22")
       .on_size_change((size, cx) => { this.size = size; cx.notify(); })
       .children([
         ...this.room(W, H, g, sky(hour), list, all, now, when),
@@ -370,16 +373,28 @@ export default class Office extends View {
   room(W, H, g, s, list, all, now, when) {
     const { P, S, wallBottom, zoneX } = g;
     const rail = wallBottom - 9 * P;
+    // The hideout: an attic over a back-alley café. Dark plaster with the brick showing
+    // through, rafters and posts, wood panelling, a worn plank floor.
     const els = [
-      div().absolute().left(0).top(rail).w(W).h(9 * P).bg("#f0dcc2"),
-      div().absolute().left(0).top(rail - 3).w(W).h(3).bg("#e0c7a6"),
-      div().absolute().left(0).top(wallBottom - 4).w(W).h(4).bg("#b8906e"),
-      div().absolute().left(0).top(wallBottom).w(W).h(H - wallBottom).bg("#dcae7e"),
+      div().absolute().left(0).top(rail).w(W).h(9 * P).bg("#3a2418"),
+      div().absolute().left(0).top(rail - 4).w(W).h(4).bg("#5a3822"),
+      div().absolute().left(0).top(wallBottom - 4).w(W).h(4).bg("#1e110a"),
+      div().absolute().left(0).top(wallBottom).w(W).h(H - wallBottom).bg("#4a2f22"),
     ];
-    for (let x = 14; x < W; x += 28) els.push(div().absolute().left(x).top(rail + 4).w(1).h(9 * P - 10).bg("#e6cfb0"));
-    for (let y = wallBottom + 12; y < H; y += 14) els.push(div().absolute().left(0).top(y).w(W).h(1).bg("#cb9c6c"));
+    for (const [bx, by, bw, bh] of [[0.07, 18, 150, 54], [0.42, 30, 120, 42], [0.78, 14, 170, 60]]) {
+      const left = Math.round(bx * W);
+      if (by + bh > rail - 8) continue;
+      els.push(div().absolute().left(left).top(by).w(bw).h(bh).bg("#1c1012").rounded(6));
+      for (let r = 0, y = by + 2; y + 9 <= by + bh - 2; r++, y += 10)
+        for (let x = left + 3 + (r % 2) * 11; x + 20 <= left + bw - 3; x += 23)
+          els.push(div().absolute().left(x).top(y).w(20).h(8).bg(r % 3 ? "#5c2a24" : "#6b3328"));
+    }
+    els.push(div().absolute().left(0).top(0).w(W).h(9).bg("#3e2416"), div().absolute().left(0).top(9).w(W).h(2).bg("#1e110a"));
+    for (let x = 140; x < W; x += 420) els.push(div().absolute().left(x).top(0).w(10).h(rail).bg("#3e2416"), div().absolute().left(x + 10).top(0).w(2).h(rail).bg("#1e110a"));
+    for (let x = 14; x < W; x += 28) els.push(div().absolute().left(x).top(rail + 4).w(1).h(9 * P - 10).bg("#2a170d"));
+    for (let y = wallBottom + 12; y < H; y += 14) els.push(div().absolute().left(0).top(y).w(W).h(1).bg("#3a2419"));
     for (let i = 0, y = wallBottom; y < H; i++, y += 14)
-      for (let x = (i % 2) * 60 + 20; x < W; x += 120) els.push(div().absolute().left(x).top(y).w(1).h(13).bg("#cb9c6c"));
+      for (let x = (i % 2) * 60 + 20; x < W; x += 120) els.push(div().absolute().left(x).top(y).w(1).h(13).bg("#3a2419"));
 
     // Along the wall. Over the room: windows and pictures, with the incident sign,
     // Employee of the Month and the remote call in the first odd spots, and plants hanging
@@ -440,18 +455,18 @@ export default class Office extends View {
     const napping = list.filter((a) => this.at[a.address]?.spot === "couch").length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
     els.push(D.whiteboard(zoneX, 14, [
-      ["#4a90e0", `WORKING  ${count("working")}`],
-      ["#4faa68", `DONE     ${count("done")}`],
-      ["#e86a6a", `BLOCKED  ${count("blocked")}`],
-      ["#9a93a8", `ON BREAK ${count("idle") - napping}`],
-      ["#8b78d6", `NAPPING  ${napping}`, napping > 0],
-      ["#e08a4f", `INTERNS  ${interns}`, interns > 0],
-      ["#e8604f", "PIZZA!!", Boolean(this.party)],
+      ["#1d4f9a", `ON THE JOB  ${count("working")}`],
+      ["#1f7a3e", `STOLEN      ${count("done")}`],
+      ["#c0141f", `CORNERED    ${count("blocked")}`],
+      ["#5a4a5c", `LAYING LOW  ${count("idle") - napping}`],
+      ["#5a2c6b", `ASLEEP      ${napping}`, napping > 0],
+      ["#a0521e", `ROOKIES     ${interns}`, interns > 0],
+      ["#c0141f", "PIZZA!!", Boolean(this.party)],
     ]));
     // A robot vacuum doing laps along the baseboard.
     const lapA = g.x0, lapB = Math.max(g.x0 + 60, g.zoneX - A.w("t-roomba") - 8);
     els.push(A.still("t-roomba", lapA, wallBottom + 8 * S).loop("left", { from: lapA, to: lapB, period: Math.max(20000, (lapB - lapA) * 90), easing: "linear" }));
-    if (when === "winter" || when === "newyear") els.push(...D.stringLights(W, 2));
+    els.push(...D.stringLights(W, 12, when === "winter" || when === "newyear" ? undefined : ["#ffcf7a", "#ff8a5c", "#ffcf7a", "#e83a4a"]));
     if (when === "newyear") els.push(D.banner(W, rail - 30, "HAPPY NEW YEAR", "#a98be8"));
     if (when === "valentine") els.push(D.banner(W, rail - 30, "♥  HAPPY VALENTINE'S  ♥", "#f08fa8"));
     return els;

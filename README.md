@@ -3,7 +3,7 @@
 A black-and-red heist layout for Herdr: your agents as chibi coworkers in a pixel-art office,
 your Asana tasks as targets, and your Claude Code spend in the status bar.
 
-![Phantom Heist with the Office strip](preview.png)
+![Phantom Heist with the Hideout strip](preview.png)
 
 See [RECIPE.md](RECIPE.md) for everything it shows and does.
 
@@ -61,8 +61,9 @@ herdr-app check ~/.config/herdr-app/mods/phantom-office   # and the other mods
 ## Credits and license
 
 - The agents strip (`mods/phantom-office/`: code and pixel art) is the Office scene from
-  [DustyPolk/herdr-office](https://github.com/DustyPolk/herdr-office), MIT, copied unchanged except for
-  the asset path. Its art was made with [PixelLab](https://pixellab.ai). Licence text:
+  [DustyPolk/herdr-office](https://github.com/DustyPolk/herdr-office), MIT, restyled as a thieves' hideout:
+  the coworkers and furniture are recoloured by `tools/thief-sprites.py` and `tools/hideout-props.py`, the
+  room is redrawn, and the scene scales down to fit narrow strips. Its art was made with [PixelLab](https://pixellab.ai). Licence text:
   `mods/phantom-office/LICENSE`.
 - The rest of the layout (theme, sidebar, targets, status bar, report) is original.
 - [Anton](https://fonts.google.com/specimen/Anton) by Vernon Adams is under the SIL Open Font
