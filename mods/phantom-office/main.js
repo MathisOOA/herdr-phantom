@@ -1,8 +1,9 @@
 // The office: every agent is a coworker with a desk of their own. Working: typing.
 // Idle (laying low): they move between the bar, the water cooler, a nap on the couch and
 // playing with the cat, a few minutes at each.
-// Blocked: hand up at their desk (five minutes and the fire alarm goes). Done: cheering in
-// confetti until you look. New agents come in the door; closed ones leave with a box.
+// Blocked: hand up at their desk (five minutes and the fire alarm goes; a question sets it off
+// at once). Done: cheering in confetti until you look. New agents come in the door; closed
+// ones leave with a box.
 // Sub-agents sit by their parent's desk as interns and graduate when they finish.
 // Three finishes in five minutes and pizza arrives. A cat lives here. Lights go down after
 // dark, the windows show the real weather, and the office decorates for the season.
@@ -18,6 +19,7 @@ import { allOutLayer } from "./allout.js";
 import { boardPlate } from "./board.js";
 import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
+import { alarmedOf } from "./lib/alarm.js";
 import { stolen, plateDots } from "./lib/targets.js";
 import { withPending, boardKey } from "./pending.js";
 import { addLoot, lootToday, lootPile } from "./lib/loot.js";
@@ -30,7 +32,6 @@ import { separate, clearOf } from "./lib/crowd.js";
 const WEATHER = false;
 const WALK_SPEED = 0.16; // px per ms
 const CAT_SPEED = 0.12;
-const ALARM_AFTER = 5 * 60 * 1000;
 const SWEAT_AFTER = 30 * 60 * 1000;
 const MUGS_AFTER = 60 * 60 * 1000;
 const PARTY_FINISHES = 3, PARTY_WINDOW = 5 * 60 * 1000, PARTY_LENGTH = 8 * 60 * 1000;
@@ -568,7 +569,7 @@ export default class Office extends View {
     const when = season(this.now);
     // Blocked on a question (pending) is told apart from blocked on a permission.
     this.asking = new Set(withPending(here, all).filter((a) => a.status === "pending").map((a) => a.address));
-    const alarmed = here.filter((a) => a.status === "blocked" && !this.asking.has(a.address) && now - (this.blockedSince[a.address] ?? now) > ALARM_AFTER);
+    const alarmed = alarmedOf(here, this.asking, this.blockedSince, now); // a question rings it at once
     const cornered = here.filter((a) => a.status === "blocked" && !this.asking.has(a.address));
     const people = here.map((a) => {
       const p = place[a.address];
