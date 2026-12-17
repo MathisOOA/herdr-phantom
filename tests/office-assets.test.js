@@ -66,3 +66,8 @@ test("the calling card's emblem exists", () => {
   const fixture = { emblem: "emblem-mask" };
   assert.ok(existsSync(asset(fixture.emblem, "png")), `missing ${fixture.emblem}.png`);
 });
+
+test("the gear locker exists", () => {
+  const fixture = { locker: "gear-locker" };
+  assert.ok(existsSync(asset(fixture.locker, "png")), `missing ${fixture.locker}.png`);
+});

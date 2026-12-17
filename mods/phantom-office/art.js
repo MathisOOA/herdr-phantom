@@ -11,6 +11,8 @@ SIZE["chair-front-crimson"] = [28, 43];
 SIZE["chair-front-black"] = [28, 43];
 // The calling card's emblem (made by tools/emblem.py).
 SIZE["emblem-mask"] = [34, 17];
+// The gear locker by the door (made by tools/gear-locker.py).
+SIZE["gear-locker"] = [50, 54];
 
 // Typing facing left, for the heist table's right end: the same loop flipped, so the point
 // between the feet moves to the other side of the picture.
