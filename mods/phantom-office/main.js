@@ -585,7 +585,7 @@ export default class Office extends View {
     const busy = [[g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
-    let pictures = 0, windows = 0;
+    let pictures = 0, windows = 0, cork = false;
     const pane = (x) => D.windowPane(x, 18, 120, winH, s, weather, windows++);
     for (let x = 16, k = 0, side = 0; x < W - 40;) {
       const hit = busy.find(([a, b]) => x + 120 > a && x < b);
@@ -604,7 +604,9 @@ export default class Office extends View {
         continue;
       }
       if (x + 120 > W - 8) break;
-      if (k % 2 === 1 && specials.length) els.push(specials.shift()(x));
+      // The investigation board takes the first spot past the heist board.
+      if (!cork && x > zoneX) { cork = true; els.push(D.corkBoard(x - 2, 12, winH, 7)); }
+      else if (k % 2 === 1 && specials.length) els.push(specials.shift()(x));
       else if (k % 5 === 4) {
         const pic = PICTURES[pictures++ % PICTURES.length];
         els.push(D.picture(x + 60 - A.w(pic[0]) / 2, 22, pic));

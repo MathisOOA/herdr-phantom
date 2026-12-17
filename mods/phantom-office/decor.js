@@ -1,6 +1,6 @@
 // The room's fixtures: wall pieces, the door, weather in the windows, seasonal touches.
 // Each function returns elements positioned in the scene's px.
-import { div } from "gpui-kit";
+import { div, PathBuilder } from "gpui-kit";
 import { run } from "herdr";
 import * as A from "./art.js";
 import { cutout } from "./kit/ui.js";
@@ -259,4 +259,52 @@ export function alarm(W, H, x) {
     div().absolute().left(x - 40).top(0).w(80).h(30).rounded_full().bg("#ff5a5a").loop("opacity", { from: 0, to: 0.35, period: 450 }),
     A.still("t-siren", x - A.w("t-siren") / 2, A.h("t-siren")).loop("opacity", { from: 0.55, to: 1, period: 450 }),
   ];
+}
+
+// The crew's investigation board: cork in a dark frame, polaroids of the next targets (dusk
+// silhouettes, one circled, one crossed out), index cards, a map scrap, red pins and the red
+// string that ties it all together.
+const CORK = "#b07a48";
+export function corkBoard(x, y, h, seed = 0) {
+  const W = 124, H = Math.max(60, Math.min(h + 4, 104));
+  const rnd = (k) => ((seed * 9301 + k * 49297) % 233280) / 233280;
+  const speck = Array.from({ length: 26 }, (_, k) => div().absolute().left(4 + rnd(k) * (W - 12)).top(4 + rnd(k + 40) * (H - 12))
+    .size(k % 3 ? 2 : 3).rounded_full().bg(k % 2 ? "#8e5f36" : "#c99462"));
+  const ph = Math.min(34, H * 0.42), pw = ph * 0.82;
+  // polaroids: [left, top, tilt-ish offset, mark]
+  const shots = [[8, 8, "circle"], [W - pw - 10, 6, null], [W / 2 - pw / 2 + 4, H - ph - 10, "cross"]];
+  const pins = [];
+  const photo = ([l, t, mark], k) => {
+    pins.push([l + pw / 2, t + 2]);
+    return div().absolute().left(l).top(t).w(pw).h(ph).bg("#f4f1ea").shadow_sm().p(2).pb(6)
+      .child(div().size_full().bg(k === 1 ? "#3a3550" : "#5a3a48").overflow_hidden()
+        .child(div().absolute().left(pw * 0.3).top(ph * 0.18).size(pw * 0.32).rounded_full().bg("#141018"))
+        .child(div().absolute().left(pw * 0.12).top(ph * 0.5).w(pw * 0.7).h(ph * 0.5).rounded_t(pw * 0.3).bg("#141018"))
+        .when(mark === "cross", (el) => el
+          .child(div().absolute().left(0).top(ph * 0.33).w(pw).h(2).bg("#d01e2c"))
+          .child(div().absolute().left(pw * 0.33).top(0).w(2).h(ph).bg("#d01e2c"))))
+      .when(mark === "circle", (el) => el.child(div().absolute().left(-3).top(-3).w(pw + 2).h(ph - 2).rounded_full().border_2().border_color("#d01e2cdd")));
+  };
+  const card = (l, t, w, lines, tint) => {
+    pins.push([l + w / 2, t + 2]);
+    return div().absolute().left(l).top(t).w(w).bg(tint).shadow_sm().p(3).flex().flex_col().gap(2)
+      .child(div().h(2).w(w * 0.6).bg("#d01e2c"))
+      .children(Array.from({ length: lines }, (_, k) => div().h(1).w(k === lines - 1 ? w * 0.4 : w - 8).bg("#7a7468")));
+  };
+  const items = [
+    ...shots.map(photo),
+    card(pw + 16, ph * 0.55, 34, 4, "#f2ead6"),
+    card(8, ph + 18, 30, 3, "#e8e0f0"),
+    card(W - 42, ph + 14, 34, 3, "#f2ead6"),
+  ];
+  // the string: pin to pin, round the board
+  const order = [0, 3, 1, 5, 2, 4, 0];
+  let path = PathBuilder.stroke(1.5).move_to(pins[order[0]][0], pins[order[0]][1]);
+  for (const k of order.slice(1)) path = path.line_to(pins[k][0], pins[k][1]);
+  const string = div().absolute().left(0).top(0).w(W).h(H)
+    .child(globalThis.window.paint_path(path.build(), "#c4142a").absolute().left(0).top(0).size_full());
+  const pinDots = pins.map(([px, py]) => div().absolute().left(px - 3).top(py - 3).size(6).rounded_full().bg("#e02a3a").border_1().border_color("#5a0a14"));
+  return div().absolute().left(x).top(y).w(W).h(H).bg("#2a170d").p(4).shadow_lg()
+    .child(div().relative().size_full().bg(CORK).overflow_hidden()
+      .children(speck).children(items).child(string).children(pinDots));
 }
