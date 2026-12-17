@@ -12,8 +12,8 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   curtains and windows onto the city across the alley (lit windows, a flickering neon sign). Every agent is a chibi
   thief in a domino mask, a long coat in their own colour (crimson, black, navy, plum, leather, forest; hoods
   included) and red gloves. Jazz is the crew's cat burglar instead: a fitted scarlet catsuit, the red mask, cat ears dark
-  like the hair with a red rim and a pink inside, black gloves and a curled tail (`CATS` in `tools/thief-sprites.py`). Biscuit is the crew's rider: black riding leathers with a silver zip and studded shoulders, studded
-  black gloves and a steel visor for a mask (`RIDERS`). The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (black, in a red frame like the calling card: on the
+  like the hair with a red rim and a pink inside, black gloves and a curled tail (`CATS` in `tools/thief-sprites.py`). Biscuit is the crew's rider: black riding leathers with a silver zip, a belt with a buckle and a
+  silver spike on each shoulder, steel-plated knuckles, and an opaque steel visor with eye slits (`RIDERS`). The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (black, in a red frame like the calling card: on the
   job, stolen, cornered, laying low), the crew's calling card stuck to the wall with a dagger over a red card (red pixel corners, the crew's emblem, a red
   pixel-art masquerade mask (`tools/emblem.py`), between ransom-note letters, "YOUR BUGS ARE OURS"; a CAUGHT! stamp
   flashes in its corner while an agent is blocked), and a WANTED poster of the busiest agent.

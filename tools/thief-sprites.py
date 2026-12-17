@@ -193,15 +193,19 @@ def dress(small, who, cuts, coat_colors, anim=""):
         shade = tuple(max(0, v - 50) for v in m)
         for y in range(top, bot + 1):
             for x in range(x0 - 1, x1 + 2):
-                if (x, y) in cells:
+                if (x, y) in cells or (rider and x0 <= x <= x1 and px[x, y][3] >= 128 and not is_outline(px[x, y][:3])):
                     o[x, y] = (*(shade if y == bot else m), 255)
             # the mask's tips stick out a pixel past the face on both sides
             for x in (x0 - 1, x1 + 1):
                 if top < y < bot and 0 <= x < W and px[x, y][3] >= 128 and is_outline(px[x, y][:3]):
                     o[x, y] = (*shade, 255)
-        if rider:  # a glint along the visor's top edge
-            for x in range(x0 + 2, x1 - 1, 3):
-                if (x, top) in cells: o[x, top] = STEEL_SHINE
+        if rider:  # a glint along the visor's top edge, and a dark slit for each eye
+            for x in range(x0 + 1, x1):
+                if o[x, top][:3] == m: o[x, top] = STEEL_SHINE
+            mid_eye = (top + bot) // 2 + 1
+            w = x1 - x0
+            for x in list(range(x0 + w // 6, x0 + w // 2 - 1)) + list(range(x0 + w // 2 + 2, x1 - w // 6 + 1)):
+                if o[x, mid_eye][:3] == m: o[x, mid_eye] = (20, 24, 34, 255)
     if rider and face:
         rider_trim(o, px, W, H, chin, (face[0] + face[2]) // 2, glove_cells, base)
     if cat:
@@ -252,24 +256,40 @@ def cat_tail(o, W, H, chin, back_left):
                 o[nx, ny] = OUTLINE
 
 def rider_trim(o, px, W, H, chin, mid, glove_cells, base):
-    """The riding jacket's silver zip down the middle, studs along each shoulder, and a stud
-    on the knuckles of each glove."""
+    """The riding jacket: a silver zip down the middle, a belt with a buckle, a silver spike
+    standing up off each shoulder, and steel plates over the knuckles of the gloves."""
     body = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and not is_outline(o[x, y][:3]) \
         and (x, y) not in glove_cells and not is_skin(px[x, y][:3], base)
-    for y in range(chin + 2, min(H, chin + 11)):
-        if body(mid, y): o[mid, y] = SILVER if y < chin + 10 else SILVER_DARK
-    row = chin + 3
-    xs = [x for x in range(W) if body(x, row)]
-    if len(xs) > 8:
-        for x in (xs[0] + 1, xs[0] + 3, xs[-1] - 1, xs[-1] - 3):
-            o[x, row] = SILVER
-    # each glove's top row gets a stud in its middle
-    tops = {}
+    free = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] < 128
+    for y in range(chin + 2, min(H, chin + 10)):
+        if body(mid, y): o[mid, y] = SILVER
+    belt = chin + 9
+    xs = [x for x in range(W) if body(x, belt)]
+    if len(xs) > 4:
+        for x in xs:
+            if abs(x - mid) < 8: o[x, belt] = (86, 90, 104, 255)
+        for x in (mid - 1, mid, mid + 1):
+            if 0 <= x < W and o[x, belt][3] >= 128: o[x, belt] = SILVER
+    # a silver spike rising off the outer edge of each shoulder
+    y = chin + 3
+    xs = [x for x in range(W) if o[x, y][3] >= 128]
+    if xs:
+        for edge, step in ((xs[0], -1), (xs[-1], 1)):
+            spike = [(edge, y - 1), (edge + step, y - 2), (edge + 2 * step, y - 3), (edge, y - 2), (edge - step, y - 1)]
+            for x, yy in spike:
+                if 0 <= x < W and 0 <= yy < H: o[x, yy] = SILVER
+            if 0 <= edge + 2 * step < W: o[edge + 2 * step, y - 3] = STEEL_SHINE
+            for x, yy in spike:
+                for nx, ny in ((x + step, yy), (x, yy - 1), (x - step, yy - 1)):
+                    if free(nx, ny): o[nx, ny] = OUTLINE
+    # steel over the knuckles: the top row of each glove
+    rows = {}
     for x, y in glove_cells:
-        k = x // 4
-        if k not in tops or y < tops[k][1]: tops[k] = (x, y)
-    for x, y in tops.values():
-        if (x, y) in glove_cells: o[x, y] = SILVER
+        rows.setdefault(x // 5, []).append((x, y))
+    for cells in rows.values():
+        top = min(y for _, y in cells)
+        for x, y in cells:
+            if y == top: o[x, y] = SILVER
 
 def body_palette(small, who):
     """Clothes colours: what the still wears below the chin. Used to recolour hoods too."""
