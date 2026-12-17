@@ -28,7 +28,7 @@ GLOVE = ["#3a0408", "#7a0d16", "#b81a25", "#e2343c"]
 BLACK_GLOVE = ["#0b0b0b", "#17121a", "#241c28", "#382c3d"]
 EAR_INNER = "#f07a8c"
 OUTLINE = (23, 14, 18, 255)
-# The cat burglar: a catsuit instead of a coat, a mask with cat ears, black gloves and a tail.
+# The cat burglar: a catsuit instead of a coat, cat ears, black gloves and a tail.
 CATS = {"jazz"}
 THIEVES = {  # who: (coat, mask)
     "berry": ("crimson", "black"), "biscuit": ("black", "red"), "jazz": ("scarlet", "red"),
@@ -43,6 +43,9 @@ EYES = {"berry": (19, 23), "biscuit": (18, 21), "jazz": (17, 20), "kuma": (17, 2
 CHIN = {"berry": 28, "biscuit": 26, "jazz": 26, "kuma": 25, "mochi": 24, "plum": 24, "pops": 27, "ribbit": 24}
 # Animations whose face sits lower (or higher) than the still's, in sprite px.
 NUDGE = {("pops", "cheer"): 1}
+# Animations whose brows sit close to the eyes (the head tips back to drink): there the lowest dark
+# run near the eyes is the eye line, and the mask is centred on it.
+EYES_LOWEST = {("jazz", "drink")}
 HOODS = {"kuma", "mochi", "ribbit"}  # their hood is part of the outfit, so it changes colour too
 
 hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
@@ -127,13 +130,17 @@ def head_top(small, mid_only=True):
     cols = range(int(W * 0.35), int(W * 0.65) + 1) if mid_only else range(W)
     return next(y for y in range(H) if any(px[x, y][3] >= 128 for x in cols))
 
-def lash_row(px, base, W, H, want, reach=3):
+def lash_row(px, base, W, H, want, reach=3, lowest=False):
     import re
     found = []
     for y in range(max(0, want - reach), min(H, want + reach + 1)):
         row = "".join(" " if px[x, y][3] < 128 else "s" if is_skin(px[x, y][:3], base)
                       else "#" if lum(px[x, y][:3]) < 60 else "o" for x in range(W))
         if re.search(r"s#{3,}s", row): found.append(y)
+    if lowest and found:
+        y = max(found)
+        while y - 1 in found: y -= 1
+        return y - 1  # one row above the eye line, so the band covers it
     return min(found, key=lambda y: (abs(y - want), y)) if found else want
 
 def ramp_index(l, cuts):
@@ -151,7 +158,7 @@ def dress(small, who, cuts, coat_colors, anim=""):
     # The lashes are a dark run with skin on both sides: lock the mask onto them when
     # they are near where the still says the eyes are, since faces bob inside a frame.
     want = top_of_head + EYES[who][0]
-    lash = lash_row(px, base, W, H, want)
+    lash = lash_row(px, base, W, H, want, lowest=(who, anim.removesuffix("-l")) in EYES_LOWEST)
     eyes = (lash, lash + EYES[who][1] - EYES[who][0])
     face = face_of(px, W, H, base, lash)
     cat = who in CATS
@@ -169,6 +176,7 @@ def dress(small, who, cuts, coat_colors, anim=""):
             if y > chin + 1 and skin:
                 o[x, y] = (*hexrgb(gloves[min(3, ramp_index(lum(rgb), [70, 120, 175]))]), 255)
             elif not skin and (y > chin or (hood and rgb in coat_colors)):
+                if cat and lum(rgb) > 200 and y > chin + 2: continue  # the mug stays white
                 if not cat and y in (chin + 1, chin + 2) and lum(rgb) > 200: o[x, y] = (250, 248, 242, 255)  # collar
                 else: o[x, y] = (*ramp[ramp_index(lum(rgb), cuts)], 255)
     if face and eyes:
@@ -188,21 +196,22 @@ def dress(small, who, cuts, coat_colors, anim=""):
         cat_tail(o, W, H, chin, back_left=anim in ("type", "walk", "drink"))
     return out
 
-EAR = ["O.....",  # the left ear: outer edge upright, inner edge slanting; O outline, R mask red, P pink
-       "OO....",
-       "ORO...",
-       "ORPO..",
-       "ORPPO.",
-       "ORPPRO",
-       "ORRRRO"]
+EAR = [".O.......",  # the left ear, dark like the hair: O outline, K ear, H its lit edge, P pink inside
+       "OOO......",
+       "OKHO.....",
+       "OKPHO....",
+       "OKPPHO...",
+       "OKPPPKO..",
+       "OKKKKKKO."]
 
 def cat_ears(o, W, H, top, m):
-    """Two pointed ears rising from the hair at the head's top corners, in the mask's red."""
+    """Two pointed ears rising from the hair at the head's top corners, dark with a pink inside."""
     base = min(H - 1, top + 5)  # the ear's last rows sit in the hair
     xs = [x for x in range(W) if o[x, base][3] >= 128]
     if len(xs) < 12: return
     l, r = xs[0], xs[-1]
-    paint = {"O": OUTLINE, "R": (*m, 255), "P": (*hexrgb(EAR_INNER), 255)}
+    paint = {"O": OUTLINE, "R": (*m, 255), "P": (*hexrgb(EAR_INNER), 255),
+             "D": (*(max(0, v - 70) for v in m), 255), "K": (31, 24, 34, 255), "H": (66, 52, 70, 255)}
     for row, line in enumerate(EAR):
         y = base - len(EAR) + 1 + row
         if y < 0: continue
