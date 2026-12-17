@@ -17,6 +17,10 @@ SIZE["gear-locker"] = [50, 54];
 SIZE["bar-counter"] = [60, 66];
 SIZE["coffee-table"] = [52, 16];
 SIZE["coffee-table-set"] = [52, 24];
+SIZE["alarm-beacon"] = [22, 22];
+SIZE["alarm-beacon-lit"] = [22, 22];
+SIZE["alarm-beam-l"] = [80, 76];
+SIZE["alarm-beam-r"] = [80, 76];
 // The crew's laptops (made by tools/laptops.py).
 for (const k of [0, 1, 2]) SIZE[`laptop-back-${k}`] = [22, 15];
 SIZE["laptop-side"] = [20, 16];
