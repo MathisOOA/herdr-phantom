@@ -32,6 +32,10 @@ SIZE["loot-gem"] = [11, 10];
 SIZE["loot-bag"] = [12, 12];
 SIZE["safe-inside"] = [20, 22];
 
+// Kuma's typing loop still has the 3 px of headroom her bear hood used to fill, so her head
+// sat that much lower than the rest of the crew's and the laptop hid her face: sit her up.
+ANIM["p-kuma-type"][3] -= 3;
+
 // Typing facing left, for the heist table's right end: the same loop flipped, so the point
 // between the feet moves to the other side of the picture.
 for (const who of CAST) {
