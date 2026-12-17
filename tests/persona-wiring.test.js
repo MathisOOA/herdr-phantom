@@ -58,3 +58,15 @@ test("card layer is drawn last and carries no click handlers", () => {
   const c = src("phantom-office/cards.js");
   assert.equal(/on_click|on_mouse|\.id\(/.test(c), false);
 });
+
+test("office fires All-Out through the pure rule and clears it with its own timer", () => {
+  const s = office();
+  assert.match(s, /allOut\(prevSeen, this\.seen, this\.armed, this\.started\)/);
+  assert.match(s, /this\.armed = [a-z.]*armed/);
+  assert.match(s, /cx\.timer\.after\(ALLOUT_MS/);
+  assert.match(s, /this\.allout \? allOutLayer\(/);
+});
+
+test("all-out layer has no click handlers", () => {
+  assert.equal(/on_click|on_mouse|\.id\(/.test(src("phantom-office/allout.js")), false);
+});

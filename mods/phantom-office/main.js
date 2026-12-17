@@ -13,7 +13,8 @@ import * as D from "./decor.js";
 import { fitScale, logicalSize } from "./fit.js";
 import * as T from "./table.js";
 import { cardLayer } from "./cards.js";
-import { cardsFor, soundFor, trimCards, CARD_MS } from "./lib/events.js";
+import { allOutLayer } from "./allout.js";
+import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
 import { stolen } from "./lib/targets.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
@@ -117,6 +118,8 @@ export default class Office extends View {
     this.cards = []; // calling cards on show: { id, kind, name, title, phase }
     this.cardId = 0;
     this.lastSound = 0;
+    this.armed = true; // All-Out Attack fires once per round
+    this.allout = null; // { count } while the splash is on
     this.targetsSeen = undefined; // last list of targets seen (the baseline for TASK STOLEN)
     this.targetsJson = "";
     this.cat = { goal: "sit", desk: null, since: Date.now() };
@@ -220,6 +223,12 @@ export default class Office extends View {
     const s = soundFor(cards, this.lastSound, now);
     this.lastSound = s.lastAt;
     if (s.sound && settings()?.phantom?.sounds !== false) playSound(s.sound);
+    const r = allOut(prevSeen, this.seen, this.armed, this.started);
+    this.armed = r.armed;
+    if (r.fire) {
+      this.allout = { count: Object.keys(this.seen).length };
+      cx.timer.after(ALLOUT_MS, (cx) => { this.allout = null; cx.notify(); });
+    }
   }
 
   // A TASK STOLEN banner for each target that vanished since the last complete list.
@@ -427,6 +436,7 @@ export default class Office extends View {
         ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address])) : []),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
         ...(list.length ? [] : [this.sign(W, g)]),
+        ...(this.allout ? allOutLayer(W, H, this.allout.count) : []),
         ...cardLayer(this.cards, W),
       ]);
   }
