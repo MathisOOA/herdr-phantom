@@ -29,7 +29,8 @@ def bob(o, W, H, top):
     opaque = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128
     skin = [x for y in range(top + 15, top + 21) for x in range(W) if opaque(x, y) and T.is_skin(o[x, y][:3], base)]
     cx = (min(skin) + max(skin)) / 2 if skin else W / 2
-    cy, rx, ry = top + 12.5, 11.5, 12.5
+    # a head's size, not the hood's: the crown lower and the sides closer to the face
+    cy, rx, ry = top + 14, 10.5, 11
     inside = lambda x, y: ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1
     end = top + 25  # the bob's ends, at the jaw
     cheeks = [x for y in (top + 21, top + 22) for x in range(W) if opaque(x, y) and T.is_skin(o[x, y][:3], base)]
@@ -57,7 +58,8 @@ def bob(o, W, H, top):
         for y in range(top + 14, min(H, top + 24)):
             for x in range(W):
                 if (x < l or x > r) and opaque(x, y) and not T.is_outline(o[x, y][:3]):
-                    o[x, y] = (*HAIR[1], 255)
+                    # inside the bob's outline the ear is under hair; beyond it, gone
+                    o[x, y] = (*HAIR[1], 255) if inside(x, y) else (0, 0, 0, 0)
     # the hood's inner rim, a dark line across the head, melts into the hair above the fringe
     hairy = lambda x, y: opaque(x, y) and o[x, y][:3] in HAIR
     rim = [(x, y) for y in range(top + 5, top + 9) for x in range(W)
