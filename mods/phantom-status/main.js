@@ -136,7 +136,7 @@ export default class PhantomStatus extends View {
       .child(chip("st-30d", dim("30D"), text(s ? money(s.last30d.cost) : "…", t.done)))
       .child(chip("st-ctx", dim("CTX"), meter(t, ctx.ratio, 8), text(ctx.text)));
     const right = h_flex().flex_none().gap(6).items_center()
-      .child(chip("st-plan", dim(plan.window ? `PLAN ${plan.window}` : "PLAN"), ring(t, plan.ratio), text(plan.text, plan.ratio >= 0.85 ? t.accent : t.foreground)))
+      .child(chip("st-plan", ring(t, plan.ratio), text(plan.text, plan.ratio >= 0.85 ? t.accent : t.foreground)))
       .child(slantChip(t, { id: "st-stats", label: "Stats", onClick: () => run("tab.new", { mod: "phantom-stats" }) }))
       .child(slantChip(t, {
         id: "st-timer",
