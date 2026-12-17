@@ -39,7 +39,7 @@ SILVER, SILVER_DARK, STEEL_SHINE = (214, 220, 230, 255), (120, 128, 142, 255), (
 THIEVES = {  # who: (coat, mask)
     "berry": ("crimson", "black"), "biscuit": ("biker", "steel"), "jazz": ("scarlet", "red"),
     "kuma": ("crimson", "gold"), "mochi": ("navy", "red"), "plum": ("plum", "gold"),
-    "pops": ("leather", "red"), "ribbit": ("forest", "gold"),
+    "pops": ("leather", "red"), "ribbit": ("forest", "red"),
 }
 
 # The mask's rows, counted from the top of the head (sprite px), read off each still.
