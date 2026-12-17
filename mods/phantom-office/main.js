@@ -704,10 +704,16 @@ export default class Office extends View {
       const clipX = Math.round(gearX + gearW / 2 - 38);
       this.clipsAt.push(clipX + 36);
       els.push(this.clipping(clipX, 30, CLIPPINGS[0]));
+      // pinned down and to its right, the front page about the crew, and a scrap under it
+      let after = clipX + 76;
+      if (clipX + 66 + 92 <= cardX - 16) {
+        els.push(this.frontPage(clipX + 66, 44), this.scrap(clipX + 84, 110));
+        after = clipX + 66 + 92;
+      }
       // and in what's left before the card, the star's portrait, the video wall or a picture
       const third = specials.length ? { w: 120, draw: (x) => specials.shift()(x) }
         : { w: A.w(PICTURES[0][0]), draw: (x) => D.picture(x, 22, PICTURES[pictures++]) };
-      const rest = spread(clipX + 76, cardX - 16, [third.w], 14);
+      const rest = spread(after, cardX - 16, [third.w], 14);
       if (rest.kept) els.push(third.draw(rest.xs[0]));
       busy.push([doorEnd, cardX - 16]);
     }
@@ -753,6 +759,12 @@ export default class Office extends View {
         if (k % 2 === 0) this.clipsAt.push(gap);
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
           : D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
+      // the WHO ARE THEY? clipping gets the front page and its scrap pinned down to its right,
+      // when nothing on the wall is in the way
+      if (k === 0 && !busy.some(([a, b]) => gap + 122 > a && gap + 30 < b) && gap + 122 < W - 8) {
+        els.push(this.frontPage(gap + 30, 44), this.scrap(gap + 48, 110));
+        busy.push([gap + 30, gap + 122]);
+      }
       k++;
       // Past the room's right edge the wall packs tight again.
       x = x + 220 > g.end - 60 ? Math.max(x + 136, g.end + 12) : x + 220;
@@ -884,6 +896,36 @@ export default class Office extends View {
         .child(div().h(1).w(54).bg("#121014"))
         .children(lines(5, 54)))
       .child(div().absolute().left(28).top(-3).size(6).rounded_full().bg("#d01e2c"));
+  }
+
+  // A front page about the crew, pinned at a slight angle: PHANTOM THIEVES over a photo of the
+  // calling card's mask, a column of print beside it.
+  frontPage(x, y) {
+    const lines = (n, w) => Array.from({ length: n }, (_, k) => div().h(2).w(k === n - 1 ? w * 0.6 : w).bg("#8a8378"));
+    return div().absolute().left(x).top(y).w(92).h(66)
+      .child(div().absolute().left(2).top(3).w(88).h(62).bg("#00000055"))
+      .child(div().absolute().left(0).top(0).w(88).h(62).bg("#f1ead9").p(4).flex().flex_col().gap(2).overflow_hidden()
+        .child(div().text_size(5).text_color("#5a5246").whitespace_nowrap().child("THE DAILY LEDGER · LATE EDITION"))
+        .child(div().h(1).w(80).bg("#121014"))
+        .child(div().text_size(9).font_bold().text_color("#121014").whitespace_nowrap().child("PHANTOM THIEVES"))
+        .child(div().flex().gap(4)
+          .child(div().w(34).h(26).bg("#121014").flex().items_center().justify_center()
+            .child(div().relative().w(30).h(15).child(A.still("emblem-mask", 0, 15, 15 / 17))))
+          .child(div().flex().flex_col().gap(3).pt(1).children(lines(5, 42)))))
+      .child(div().absolute().left(40).top(-3).size(6).rounded_full().bg("#d01e2c"));
+  }
+
+  // A small scrap pinned under the front page: a calling card found at the scene.
+  scrap(x, y) {
+    const lines = (n, w) => Array.from({ length: n }, (_, k) => div().h(2).w(k === n - 1 ? w * 0.5 : w).bg("#8a8378"));
+    return div().absolute().left(x).top(y).w(56).h(36)
+      .child(div().absolute().left(2).top(2).w(54).h(34).bg("#00000044"))
+      .child(div().absolute().left(0).top(0).w(54).h(34).bg("#e6dec9").p(3).flex().flex_col().gap(2).overflow_hidden()
+        .child(div().text_size(5).font_bold().text_color("#121014").whitespace_nowrap().child("CARD LEFT AT SCENE"))
+        .child(div().flex().gap(3)
+          .child(div().w(14).h(10).bg("#d01e2c").border_1().border_color("#121014"))
+          .child(div().flex().flex_col().gap(2).children(lines(3, 28)))))
+      .child(div().absolute().left(24).top(-3).size(5).rounded_full().bg("#d01e2c"));
   }
 
   // A chair behind the table, facing the room: the crew's cat-eared office chair seen from the
