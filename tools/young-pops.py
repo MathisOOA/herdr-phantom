@@ -20,6 +20,9 @@ WHO = "pops"
 HAIR = ["#6e4214", "#a8701f", "#d9a836", "#f3d572", "#fbeeb0"]  # blond, dark to light
 # Which way the face looks in each animation; in profile, the back of the head stays hair.
 FACING = {"walk": 1, "walk-l": -1, "type": 1, "drink": 1, "drink-l": -1}
+# The face's shading lines that age him: smoothed away inside the face, kept at its edges.
+LINES = {"#d36350", "#e0785c", "#f07e5f", "#f08e69", "#f19a73", "#f5a882", "#856773", "#9e706e"}
+BLUSH, MOUTH = {"#ba4b40"}, {"#a43b37", "#a15f59"}
 GLINT, WHITE = (0xbd, 0xe4, 0xf0), (0xf9, 0xfd, 0xfd)
 SKIN = ["#f5a882", "#fac397"]  # Pops' own skin, shade and light: a smooth chin where the beard was
 WRINKLES = {"#856773", "#9e706e"}  # the forehead's lines, smoothed into skin
@@ -82,7 +85,35 @@ def young(small, shift, anim=""):
             elif (y > eye_bot and facing * (x - W / 2) >= -2) or (eye_top <= y <= eye_bot and skin_left(x, y) and skin_right(x, y)):
                 o[x, y] = pick(SKIN, c[:3])
             else: o[x, y] = pick(HAIR, c[:3])
+    smooth(px, o, W, H, base, eye_top, eye_bot, chin)
     return out
+
+def smooth(px, o, W, H, base, eye_top, eye_bot, chin):
+    """Takes the years off: forehead lines, smile folds and jowls become plain skin, the nose
+    shrinks to a soft dot. Only where every neighbour is skin, so the face keeps its outline
+    shading; the cheeks' blush (near the face's sides) and the mouth (low) stay."""
+    hexof = lambda c: "#%02x%02x%02x" % c[:3]
+    def warm(x, y):
+        if not (0 <= x < W and 0 <= y < H) or o[x, y][3] < 128: return False
+        h, s_, v = T.hsv(o[x, y][:3])
+        return (h < 0.1 or h > 0.97) and s_ > 0.2 and v > 0.55
+    def side_gap(x, y):
+        """How far the pixel is from the face's nearer side on its row."""
+        l = next((i for i in range(1, W) if not warm(x - i, y)), W)
+        r = next((i for i in range(1, W) if not warm(x + i, y)), W)
+        return min(l, r)
+    before = {(x, y): o[x, y] for y in range(H) for x in range(W)}
+    for y in range(0, chin + 1):
+        for x in range(W):
+            c = before[x, y]
+            if c[3] < 128 or not warm(x, y): continue
+            if not all(warm(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))): continue
+            h, gap = hexof(c), side_gap(x, y)
+            if h in LINES and gap > 3 and y < eye_top + 5:
+                o[x, y] = (*base, 255)  # forehead lines, and folds beside the nose
+            elif h in LINES and gap > 3: o[x, y] = (*base, 255)  # jowls and chin lines
+            elif h in BLUSH | MOUTH and gap > 4 and eye_top + 2 <= y <= eye_top + 6:
+                o[x, y] = (*T.hexrgb("#f5a882"), 255)  # the nose: a soft dot, not a red bulb
 
 def main():
     src, dst = sys.argv[1:3]

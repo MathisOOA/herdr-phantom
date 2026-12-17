@@ -518,18 +518,13 @@ export default class Office extends View {
   }
 
   // The chair at a desk.
-  // A chair behind the table, seen from the front: its padded back shows over the table top,
-  // and round whoever sits in it.
+  // A chair behind the table: the crew's own cat-eared office chairs, set back so that the
+  // table hides the seat and base; the back and ears show over it, and round whoever sits there.
   chairBack(s, g, k) {
     const S = g.S;
-    const [main, dark, light] = k % 2 ? ["#2a2030", "#151018", "#4a3d52"] : ["#7d1724", "#4e0f19", "#b02434"];
-    const w = 32 * S, h = 30 * S;
-    const left = s.x - w / 2, top = g.floorY - 58 * S;
-    return div().absolute().left(left).top(top).w(w).h(h).rounded_t(8 * S).bg(dark).p(S)
-      .child(div().size_full().rounded_t(7 * S).bg(main)
-        .child(div().absolute().left(3 * S).top(2 * S).w(w - 8 * S).h(S).rounded(S).bg(light))
-        .children([[8, 8], [16, 8], [24, 8], [12, 15], [20, 15]].map(([bx, by]) =>
-          div().absolute().left(bx * S - S / 2).top(by * S).size(S).rounded_full().bg(dark))));
+    const name = `${k % 2 ? "chair-side-sky" : "chair-side-pink"}${k % 2 ? "-l" : ""}`;
+    const middle = k % 2 ? 17 : 12; // the middle of the chair's back, from the sprite's left edge
+    return A.still(name, s.x - middle * S, g.floorY - 15 * S);
   }
 
   // The heist table: a heavy wooden table with a red runner, the plans and a candle on it.
