@@ -50,6 +50,7 @@ const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY S
 const COURIER = "courier";
 const SAFE_OPEN_MS = 2600;
 const GEAR_SCALE = 1.25; // the gear locker, a little larger than the sprites round it
+const BAR_SCALE = 1; // the bar's size against the sprites round it: any larger and its top meets the heist board
 const CHAT_TURN = 4400; // ms for one back-and-forth at the cooler
 const HIGH_FIVE_MS = 3200;
 
@@ -367,7 +368,7 @@ export default class Office extends View {
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
       // after the safe, just the room the gear locker needs against the wall before the table
       ["treasure", 30 * S, 14 + A.w("gear-locker") * GEAR_SCALE / S, 2],
-      ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
+      ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("bar-counter") * BAR_SCALE, 26], ["cooler", A.w("cooler"), 30],
       ["couch", A.w("couch-lavender"), 4], ["lamp", A.w("floorlamp"), 6, 3],
       ["tree", A.w("cattree"), 8, 3],
       // the back-wall monstera's corner, past the lounge
@@ -474,7 +475,7 @@ export default class Office extends View {
     this.idleNow = chatters.map((a) => a.address); // the board draws chatters, never the couch sleepers
     const place = {};
     nappers.forEach((a, k) => { place[a.address] = { spot: "couch", x: g.couchX + (17 + k * 26) * S, y: g.floorY - 8 * S, face: 1 }; });
-    const hub = pizzaHere ? { left: g.zoneX - 12 * S, right: g.zoneX + A.w("counter") + 12 * S }
+    const hub = pizzaHere ? { left: g.zoneX - 12 * S, right: g.zoneX + A.w("bar-counter") * BAR_SCALE + 12 * S }
       : { left: g.coolerX - 13 * S, right: g.coolerX + A.w("cooler") + 13 * S };
     chatters.forEach((a, k) => {
       const left = k % 2 === 0;
@@ -723,16 +724,16 @@ export default class Office extends View {
     const f = g.floorY;
     const under = (name, x) => shade(x + A.w(name) / 2, f - S, A.w(name) + 6 * S, 7 * S, 0.3);
     const els = [
-      under("counter", at.counter), under("cooler", at.cooler), under("couch-lavender", at.couch),
+      shade(at.counter + A.w("bar-counter") * BAR_SCALE / 2, f - S, A.w("bar-counter") * BAR_SCALE + 6 * S, 7 * S, 0.3), under("cooler", at.cooler), under("couch-lavender", at.couch),
       ...(at.armchair == null ? [] : [under("armchair", at.armchair)]),
       ...(at.lamp == null ? [] : [shade(at.lamp + A.w("floorlamp") / 2, f - S, 18 * S, 5 * S)]),
       ...(at.tree == null ? [] : [under("cattree", at.tree)]),
       shade(at.plantL + A.w("fig") / 2, f - S, A.w("fig"), 6 * S),
       A.still("rug", g.coolerX + A.w("cooler") / 2 - A.w("rug") / 2, f + 10 * S),
-      A.still("counter", at.counter, f),
-      ...this.steam(at.counter + A.w("counter") * 0.2, f - A.h("counter") * 0.7, S, 7),
+      A.still("bar-counter", at.counter, f, S * BAR_SCALE),
+      ...this.steam(at.counter + 9 * S * BAR_SCALE, f - 36 * S * BAR_SCALE, S, 7),
       ...this.bar(g),
-      ...(pizzaHere ? [A.still("pizza-open", at.counter + 15 * S, f - 26 * S)] : []),
+      ...(pizzaHere ? [A.still("pizza-open", at.counter + 18 * S * BAR_SCALE, f - 24 * S * BAR_SCALE)] : []),
       A.still("cooler", at.cooler, f),
       A.still("couch-lavender", at.couch, f),
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),
@@ -1001,43 +1002,13 @@ export default class Office extends View {
   // The bar over the kitchen counter: a dark shelf of bottles catching the light, and a record
   // player at its end, notes drifting up while it plays.
   bar(g) {
-    const S = g.S, f = g.floorY;
-    const x = g.at.counter, w = A.w("counter");
-    const shelfY = f - A.h("counter") * 0.7 - 6 * S;
-    const els = [
-      div().absolute().left(x + 2 * S).top(shelfY).w(w - 4 * S).h(2 * S).bg("#3e2416"),
-      div().absolute().left(x + 2 * S).top(shelfY + 2 * S).w(w - 4 * S).h(S).bg("#1e110a"),
-      div().absolute().left(x + 6 * S).top(shelfY + 3 * S).w(2 * S).h(2 * S).bg("#2a170d"),
-      div().absolute().left(x + w - 8 * S).top(shelfY + 3 * S).w(2 * S).h(2 * S).bg("#2a170d"),
-    ];
-    const bottles = [["#2f6b3a", 9, 3], ["#8e1a28", 11, 4], ["#c9a24a", 8, 3], ["#3a2a5a", 10, 3], ["#d8e6f5", 7, 3], ["#6b3a1a", 9, 4]];
-    let bx = x + 6 * S;
-    const room = w * 0.62;
-    for (const [color, h, bw] of bottles) {
-      if (bx + bw * S > x + room) break;
-      const top = shelfY - h * S;
-      els.push(
-        div().absolute().left(bx + (bw * S) / 2 - S / 2).top(top - 2 * S).w(S).h(3 * S).bg(color),
-        div().absolute().left(bx).top(top).w(bw * S).h(h * S).rounded_t(S).bg(color).border_1().border_color("#0a0709")
-          .child(div().absolute().left(S / 2).top(S).w(S / 2).h(h * S - 3 * S).bg("#ffffff").opacity(0.35))
-          .child(div().absolute().left(0).top(h * S * 0.45).w_full().h(2 * S).bg("#f4f1ea").opacity(0.8)),
-      );
-      bx += (bw + 2) * S;
-    }
-    // the record player
-    const rx = x + w - 22 * S, ry = shelfY - 5 * S;
-    els.push(
-      div().absolute().left(rx).top(ry).w(18 * S).h(5 * S).rounded(S).bg("#5a3a24").border_1().border_color("#1e110a"),
-      div().absolute().left(rx + 2 * S).top(ry - S).w(11 * S).h(2 * S).rounded_full().bg("#141018"),
-      div().absolute().left(rx + 6 * S).top(ry - S).w(3 * S).h(2 * S).rounded_full().bg("#d01e2c"),
-      div().absolute().left(rx + 14 * S).top(ry - 3 * S).w(S).h(3 * S).bg("#c9ccd4"),
-      div().absolute().left(rx + 11 * S).top(ry - 3 * S).w(4 * S).h(S).bg("#c9ccd4"),
-    );
-    for (const [k, note] of ["♪", "♫", "♪"].entries())
-      els.push(div().absolute().left(rx + (3 + k * 5) * S).text_size(9).font_bold().text_color(k === 1 ? "#ff8a9a" : "#f4f1ea")
-        .child(note).loop("top", { from: ry - 6 * S, to: ry - 18 * S, period: 2600 + k * 700, easing: "ease-out" })
-        .loop("opacity", { from: 0.9, to: 0, period: 2600 + k * 700, easing: "ease-out" }));
-    return els;
+    // the notes rising off the record player on the back-bar (tools/hideout-bar.py draws it)
+    const S = g.S * BAR_SCALE, f = g.floorY;
+    const rx = g.at.counter + 37 * S, ry = f - 62 * S;
+    return ["♪", "♫", "♪"].map((note, k) => div().absolute().left(rx + (2 + k * 4) * S).text_size(9).font_bold()
+      .text_color(k === 1 ? "#ff8a9a" : "#f4f1ea").child(note)
+      .loop("top", { from: ry - 4 * S, to: ry - 16 * S, period: 2600 + k * 700, easing: "ease-out" })
+      .loop("opacity", { from: 0.9, to: 0, period: 2600 + k * 700, easing: "ease-out" }));
   }
 
   // Steam curling up from something hot: a few soft puffs rising and fading, out of step.

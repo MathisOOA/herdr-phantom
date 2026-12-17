@@ -13,6 +13,8 @@ SIZE["chair-front-black"] = [28, 43];
 SIZE["emblem-mask"] = [34, 17];
 // The gear locker by the door (made by tools/gear-locker.py).
 SIZE["gear-locker"] = [50, 54];
+// The hideout bar (made by tools/hideout-bar.py).
+SIZE["bar-counter"] = [60, 66];
 
 // Typing facing left, for the heist table's right end: the same loop flipped, so the point
 // between the feet moves to the other side of the picture.

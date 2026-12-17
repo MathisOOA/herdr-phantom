@@ -71,3 +71,8 @@ test("the gear locker exists", () => {
   const fixture = { locker: "gear-locker" };
   assert.ok(existsSync(asset(fixture.locker, "png")), `missing ${fixture.locker}.png`);
 });
+
+test("the hideout bar exists", () => {
+  const fixture = { bar: "bar-counter" };
+  assert.ok(existsSync(asset(fixture.bar, "png")), `missing ${fixture.bar}.png`);
+});
