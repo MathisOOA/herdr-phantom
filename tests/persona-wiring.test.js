@@ -88,7 +88,7 @@ test("review fixes: seen is pruned, targets re-baseline per launch, gather skips
   assert.match(s, /for \(const k of Object\.keys\(this\.seen\)\) if \(!live\.has\(k\)\) delete this\.seen\[k\]/);
   assert.match(s, /shared\("phantom\.targets\.launch"\)/);
   assert.match(s, /list\.length > 0/);
-  assert.match(s, /this\.idleNow = chatters\.map/);
+  assert.match(s, /this\.idleNow = \[\.\.\.chatters, \.\.\.barflies\]\.map/);
   assert.match(s, /at\.spot === "pizza" \|\| at\.spot === "board"/);
   assert.match(src("phantom-tasks/main.js"), /setShared\("phantom\.targets\.launch", this\.launch\)/);
 });

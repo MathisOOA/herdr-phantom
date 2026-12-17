@@ -51,7 +51,20 @@ NUDGE = {("pops", "cheer"): 1}
 # Animations whose brows sit close to the eyes (the head tips back to drink): there the lowest dark
 # run near the eyes is the eye line, and the mask is centred on it.
 EYES_LOWEST = {("jazz", "drink")}
-HOODS = {"kuma", "mochi", "ribbit"}  # their hood is part of the outfit, so it changes colour too
+# Animations where the eyes stay shut and the face stays still: read frame by frame the mask
+# jitters, so every frame with shut eyes gets the place most of them agree on. Where the eyes
+# open (a waking peek) the mask keeps that top and reaches down over them.
+LOCKED = {("pops", "nap")}
+HOODS = {"kuma", "mochi", "ribbit"}
+# Thieves in glasses: the frames look like lashes and the lenses are not skin, so the mask stays
+# where the still says the eyes are and covers the lenses too.
+GLASSES = {"mochi"}
+# Animations where eyes shut (asleep, a sip, a grin): there a shut eye is looked for, and the mask
+# centred on it. Elsewhere (a profile walking, say) small eyes would be taken for shut ones.
+SHUT_ANIMS = {"nap", "drink", "cheer"}
+GLASS_RIMS = {}  # who: the dark pixels of the glasses on the still, relative to the eye row
+GLASS_LENS = {}  # who: the colours seen through the glasses on the still
+GLASS_DX = {}  # (who, anim): the glasses' x shift from the still's in that animation, None in profile  # their hood is part of the outfit, so it changes colour too
 
 hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 lum = lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
@@ -151,9 +164,9 @@ def lash_row(px, base, W, H, want, reach=3, lowest=False):
 def ramp_index(l, cuts):
     return sum(l > c for c in cuts)
 
-def dress(small, who, cuts, coat_colors, anim=""):
-    base = hexrgb(SKIN[who]); coat, mask = THIEVES[who]
-    ramp = [hexrgb(h) for h in RAMPS[coat]]; m = hexrgb(MASKS[mask])
+def place(small, who, anim=""):
+    """Where the mask goes in a frame: (top of head, eye rows, face box and cells)."""
+    base = hexrgb(SKIN[who])
     W, H = small.size
     px = small.load()
     # the top of the head: the middle columns only, so raised arms don't count
@@ -163,9 +176,84 @@ def dress(small, who, cuts, coat_colors, anim=""):
     # The lashes are a dark run with skin on both sides: lock the mask onto them when
     # they are near where the still says the eyes are, since faces bob inside a frame.
     want = top_of_head + EYES[who][0]
+    span = EYES[who][1] - EYES[who][0]
+    if who in GLASSES:  # the mask covers the glasses, lenses and all
+        dx = GLASS_DX.get((who, anim))
+        if dx is None:  # glasses not seen face on (a profile): where the still says, across the face
+            return top_of_head, (want, want + span), face_of(px, W, H, base, want + span), False
+        found, _, seen = glasses_at(px, W, H, who, want, dx)
+        xs = [x + dx for x, _ in GLASS_RIMS[who]]
+        x0, x1 = min(xs), max(xs)
+        if seen >= 0.5: want = found
+        else:  # half turned (a sip): where the still says, over only skin and lens, not the cup
+            cells = {(x, y) for y in range(want, want + span + 1) for x in range(x0, x1 + 1)
+                     if px[x, y][3] >= 128 and (is_skin(px[x, y][:3], base) or px[x, y][:3] in GLASS_LENS[who])}
+            return top_of_head, (want, want + span), (x0, want, x1, want + span, cells), False
+        return top_of_head, (want, want + span), (x0, want, x1, want + span, set()), False
     lash = lash_row(px, base, W, H, want, lowest=(who, anim.removesuffix("-l")) in EYES_LOWEST)
-    eyes = (lash, lash + EYES[who][1] - EYES[who][0])
     face = face_of(px, W, H, base, lash)
+    shut = anim.removesuffix("-l") in SHUT_ANIMS and bool(face) and closed(px, base, face, lash, span)
+    if shut:
+        # a closed eye is a dark line through the middle of the eye: centre the mask on it
+        x0, _, x1, _, _ = face
+        skin = lambda x, y: 0 <= y < H and px[x, y][3] >= 128 and is_skin(px[x, y][:3], base)
+        # dark pixels with skin just above and just below: a shut eye, not the fringe of the hair
+        dark = lambda y: sum(1 for x in range(x0 + 2, x1 - 1) if px[x, y][3] >= 128 and lum(px[x, y][:3]) < 90
+                             and (skin(x, y - 1) or skin(x, y - 2)) and (skin(x, y + 1) or skin(x, y + 2)))
+        line = max(range(max(0, want - 3), min(H, want + 6)), key=lambda y: (dark(y), -abs(y - want)))
+        lash = line - span // 2
+        face = face_of(px, W, H, base, lash) or face
+    return top_of_head, (lash, lash + span), face, shut
+
+def glasses_at(px, W, H, who, want, dx=None, reach=4, side=8):
+    """Where the glasses are in a frame: (row, x shift, share of the still's rims matched), near
+    `want`, where the dark rims line up best with the still's (GLASS_RIMS, relative to the eye
+    row). With dx given only the row is looked for."""
+    rims = GLASS_RIMS[who]
+    dark = lambda x, y: 0 <= x < W and 0 <= y < H and px[x, y][3] >= 128 and is_outline(px[x, y][:3])
+    shifts = [dx] if dx is not None else range(-side, side + 1)
+    spots = [(y0, d) for y0 in range(want - reach, want + reach + 1) for d in shifts]
+    hits = lambda s: sum(dark(x + s[1], s[0] + y) for x, y in rims)
+    best = max(spots, key=lambda s: (hits(s), -abs(s[0] - want) - abs(s[1])))
+    return best[0], best[1], hits(best) / len(rims)
+
+def glasses_dx(frames_, who, anim, enough=0.45):
+    """One x shift of the glasses for a whole animation (the one most frames find), or None when
+    they are not seen face on (too few of the still's rims match)."""
+    found = []
+    for f in frames_:
+        want = head_top(f) - SHIFT[who] + NUDGE.get((who, anim), 0) + EYES[who][0]
+        found.append(glasses_at(f.load(), f.width, f.height, who, want))
+    if sum(m for _, _, m in found) / len(found) < enough: return None
+    dxs = [d for _, d, _ in found]
+    return max(set(dxs), key=dxs.count)
+
+def closed(px, base, face, lash, span):
+    """No white of an eye or catch-light in the eye band: the eyes are shut."""
+    x0, _, x1, _, _ = face
+    for y in range(lash, lash + span + 1):
+        for x in range(x0 + 2, x1 - 1):
+            c = px[x, y]
+            if c[3] >= 128 and lum(c[:3]) > 200 and not is_skin(c[:3], base) and hsv(c[:3])[1] < 0.25: return False
+    return True
+
+def locked(frames_, who, anim):
+    """One placement for every frame with shut eyes: the one most of them agree on."""
+    placed = [place(f, who, anim) for f in frames_]
+    shut = [p for p in placed if p[3]] or placed
+    keys = [(p[0], p[1], p[2][:4] if p[2] else None) for p in shut]
+    ref = shut[keys.index(max(set(keys), key=keys.count))]
+    # where the eyes open the mask keeps its top and reaches down over them
+    opened = lambda p: (ref[0], (ref[1][0], max(ref[1][1], p[1][1])), p[2], False)
+    return [ref if p[3] else opened(p) for p in placed]
+
+def dress(small, who, cuts, coat_colors, anim="", placed=None):
+    base = hexrgb(SKIN[who]); coat, mask = THIEVES[who]
+    ramp = [hexrgb(h) for h in RAMPS[coat]]; m = hexrgb(MASKS[mask])
+    W, H = small.size
+    px = small.load()
+    top_of_head, eyes, face, shut = placed or place(small, who, anim)
+    chin = top_of_head + CHIN[who]
     cat = who in CATS
     keep_red = coat not in ("crimson", "scarlet")
     rider = who in RIDERS
@@ -192,8 +280,13 @@ def dress(small, who, cuts, coat_colors, anim=""):
         top, bot = eyes
         shade = tuple(max(0, v - 50) for v in m)
         for y in range(top, bot + 1):
+            row = [x for x in range(W) if (x, y) in cells]
             for x in range(x0 - 1, x1 + 2):
-                if (x, y) in cells or (rider and x0 <= x <= x1 and px[x, y][3] >= 128 and not is_outline(px[x, y][:3])):
+                # over shut eyes, the brows and lids between the face's edges are covered too
+                inner = shut and row and row[0] < x < row[-1] and px[x, y][3] >= 128 and not is_outline(px[x, y][:3])
+                # a rider's visor and glasses found face on (no face cells) fill the whole box
+                fill = rider or (who in GLASSES and not cells)
+                if (x, y) in cells or inner or (fill and x0 <= x <= x1 and px[x, y][3] >= 128 and not is_outline(px[x, y][:3])):
                     o[x, y] = (*(shade if y == bot else m), 255)
             # the mask's tips stick out a pixel past the face on both sides
             for x in (x0 - 1, x1 + 1):
@@ -313,10 +406,21 @@ def main():
         still = frames(f"{src}/p-{w}.png")[0][0]
         colors, cuts = body_palette(still, w)
         SHIFT[w] = head_top(still) - head_top(still, mid_only=False)
+        if w in GLASSES:  # the rims of the glasses on the still, around the eye rows
+            sp = still.load(); y0 = head_top(still) - SHIFT[w] + EYES[w][0]
+            face = face_of(sp, still.width, still.height, hexrgb(SKIN[w]), y0 + EYES[w][1] - EYES[w][0] + 2)
+            mid = (face[0] + face[2]) // 2 if face else still.width // 2
+            GLASS_RIMS[w] = [(x, y - y0) for y in range(y0 - 3, y0 + EYES[w][1] - EYES[w][0] + 2)
+                             for x in range(mid - 9, mid + 10) if sp[x, y][3] >= 128 and is_outline(sp[x, y][:3])]
+            GLASS_LENS[w] = {sp[x, y][:3] for y in range(y0, y0 + EYES[w][1] - EYES[w][0] + 1) for x in range(mid - 9, mid + 10)
+                             if sp[x, y][3] >= 128 and not is_outline(sp[x, y][:3]) and not is_skin(sp[x, y][:3], hexrgb(SKIN[w]))}
         for name in sorted(os.listdir(src)):
             if not (name.startswith(f"p-{w}.") or name.startswith(f"p-{w}-")): continue
             anim = name.split(".")[0].removeprefix(f"p-{w}").lstrip("-")
-            fr = [(dress(f, w, cuts, colors, anim), d) for f, d in frames(f"{src}/{name}")]
+            raw = frames(f"{src}/{name}")
+            if w in GLASSES: GLASS_DX[(w, anim)] = glasses_dx([f for f, _ in raw], w, anim.removesuffix("-l"))
+            spots = locked([f for f, _ in raw], w, anim) if (w, anim.removesuffix("-l")) in LOCKED else [None] * len(raw)
+            fr = [(dress(f, w, cuts, colors, anim, p), d) for (f, d), p in zip(raw, spots)]
             big = [f.resize((f.width * UP, f.height * UP), Image.NEAREST) for f, _ in fr]
             if name.endswith(".png"):
                 big[0].save(f"{dst}/{name}")

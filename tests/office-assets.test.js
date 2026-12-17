@@ -66,3 +66,23 @@ test("the calling card's emblem exists", () => {
   const fixture = { emblem: "emblem-mask" };
   assert.ok(existsSync(asset(fixture.emblem, "png")), `missing ${fixture.emblem}.png`);
 });
+
+test("the gear locker exists", () => {
+  const fixture = { locker: "gear-locker" };
+  assert.ok(existsSync(asset(fixture.locker, "png")), `missing ${fixture.locker}.png`);
+});
+
+test("the hideout bar exists", () => {
+  const fixture = { bar: "bar-counter" };
+  assert.ok(existsSync(asset(fixture.bar, "png")), `missing ${fixture.bar}.png`);
+});
+
+test("the crew's laptops exist, from behind and side-on", () => {
+  const fixture = { names: ["laptop-back-0", "laptop-back-1", "laptop-back-2", "laptop-side", "laptop-side-l"] };
+  for (const name of fixture.names) assert.ok(existsSync(asset(name, "png")), `missing ${name}.png`);
+});
+
+test("the loot and the safe's inside exist", () => {
+  const fixture = { names: ["loot-gold", "loot-coins", "loot-gem", "loot-bag", "safe-inside"] };
+  for (const name of fixture.names) assert.ok(existsSync(asset(name, "png")), `missing ${name}.png`);
+});

@@ -1,5 +1,6 @@
 // The office: every agent is a coworker with a desk of their own. Working: typing.
-// Idle: they walk to the water cooler and chat; idle long enough, they nap on the couch.
+// Idle (laying low): they move between the bar, the water cooler, a nap on the couch and
+// playing with the cat, a few minutes at each.
 // Blocked: hand up at their desk (five minutes and the fire alarm goes). Done: cheering in
 // confetti until you look. New agents come in the door; closed ones leave with a box.
 // Sub-agents sit by their parent's desk as interns and graduate when they finish.
@@ -18,24 +19,38 @@ import { boardPlate } from "./board.js";
 import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
 import { stolen, plateDots } from "./lib/targets.js";
-import { withPending } from "./pending.js";
+import { withPending, boardKey } from "./pending.js";
+import { addLoot, lootToday, lootPile } from "./lib/loot.js";
+import { spread } from "./lib/wall.js";
+import { idlePlan } from "./lib/idle.js";
+import { separate, clearOf } from "./lib/crowd.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
 const WEATHER = false;
 const WALK_SPEED = 0.16; // px per ms
 const CAT_SPEED = 0.12;
-const NAP_AFTER = 10 * 60 * 1000;
 const ALARM_AFTER = 5 * 60 * 1000;
 const SWEAT_AFTER = 30 * 60 * 1000;
 const MUGS_AFTER = 60 * 60 * 1000;
 const PARTY_FINISHES = 3, PARTY_WINDOW = 5 * 60 * 1000, PARTY_LENGTH = 8 * 60 * 1000;
 const GRAD_BOW = 2500;
 const COUCH_SEATS = 2;
+// Spots where people stand on the floor, and how far apart (sprite px) they keep there; the cat
+// keeps as far from anyone, so it never sits in front of them.
+const STANDING = new Set(["cooler", "pizza", "bar", "board", "cat", "safe", "gear"]);
+// A visit to the safe, in ms: work the dial, the door swings open on the haul, a look and a
+// reaction, then it shuts; over again while they stay.
+const SAFE_CYCLE = 12000, SAFE_OPENS = 3000, SAFE_SHUTS = 9000;
+const CROWD_GAP = 28; // a thief is about this wide
+const CAT_CLEAR = 30; // half a thief and half the cat
 const MIN_DESKS = T.MIN_SEATS;
 const DAY = 86400000;
 const CHAT = ["…", "☕", "next target?", "🎭", "showtime", "clean job", "brb", "stay low", "🗝️", "curry?", "no trace", "hmm"];
 const PIZZA_CHAT = ["🍕", "nom", "pizza!", "🍕", "best day", "nom nom"];
+const BAR_CHAT = ["🍸", "cheers", "one more?", "☕", "on the house", "🥃", "to the crew"];
+const GEAR_CHAT = ["🔧", "hmm…", "grappling hook…", "we need rope", "🧰", "where's my lockpick?"];
+const CAT_CHAT = ["here kitty", "♥", "who's a good cat", "pspsps", "♥"];
 const CODE = ["#7fd1b9", "#f2b866", "#9aa8ff", "#e88fb0"];
 const CONFETTI = ["#e05252", "#e0b43d", "#58b368", "#3d8be0", "#9b6bdc", "#e05c8c"];
 // Pictures on the wall; some have something to say.
@@ -46,6 +61,11 @@ const HANGING = ["hang-ivy", "hang-pink"];
 // Headlines on the newspaper clippings pinned between things on the wall.
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
 const COURIER = "courier";
+const SAFE_OPEN_MS = 2600;
+const GEAR_SCALE = 1.25; // the gear locker, a little larger than the sprites round it
+const BAR_SCALE = 1; // the bar's size against the sprites round it: any larger and its top meets the heist board
+const CHAT_TURN = 4400; // ms for one back-and-forth at the cooler
+const HIGH_FIVE_MS = 3200;
 
 // A soft contact shadow on the floor, centred on x, its middle on the floor line y.
 function shade(x, y, w, h, o = 0.3) {
@@ -119,6 +139,13 @@ function loadNumber(key) {
 function saveNumber(key, n) {
   try { localStorage.setItem(key, String(n)); } catch {}
 }
+function loadJson(key) {
+  try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
+}
+function saveJson(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch {}
+}
+const dayOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export default class Office extends View {
   init(_props, cx) {
@@ -153,9 +180,16 @@ export default class Office extends View {
     this.cat = { goal: "sit", desk: null, since: Date.now() };
     this.now = new Date();
     this.incident = loadNumber("office.incident") ?? Date.now();
+    this.loot = loadJson("office.loot");
     saveNumber("office.incident", this.incident);
     cx.timer.every(30000, (cx) => { this.now = new Date(); cx.notify(); });
     cx.timer.every(9000, (cx) => { if (this.wanderCat()) cx.notify(); });
+    // A question's label (claude.ask) can land after the agent's status changed, and labels
+    // don't redraw the strip: look every 2 s and redraw when the heist board would change.
+    cx.timer.every(2000, (cx) => {
+      const key = boardKey(agents(), terminals());
+      if (key !== this.boardKey) { this.boardKey = key; cx.notify(); }
+    });
     cx.timer.every(45000, (cx) => {
       const addrs = this.gather || !this.boardInfo ? [] : gatherPick(this.idleNow, Boolean(this.party));
       if (!addrs.length) return;
@@ -235,7 +269,15 @@ export default class Office extends View {
       else this.idleSince[a.address] ??= changed[a.tab] ?? now;
       if (a.status !== "blocked") delete this.blockedSince[a.address];
       else this.blockedSince[a.address] ??= was === "blocked" || !was ? (changed[a.tab] ?? now) : now;
-      if (this.started && a.status === "done" && was && was !== "done") this.finishes.push(now);
+      if (this.started && a.status === "done" && was && was !== "done") {
+        this.finishes.push(now);
+        this.loot = addLoot(this.loot, dayOf(new Date(now)), 1);
+        saveJson("office.loot", this.loot);
+        this.safeOpen = now + SAFE_OPEN_MS;
+        this.highFive = { address: a.address, until: now + HIGH_FIVE_MS };
+        cx.timer.after(HIGH_FIVE_MS + 50, (cx) => cx.notify());
+        cx.timer.after(SAFE_OPEN_MS + 50, (cx) => cx.notify());
+      }
       this.seen[a.address] = { status: a.status, who: this.who[a.address], name: String(this.who[a.address] ?? a.space_name ?? "").toUpperCase(), title: a.title || a.tab_name || a.space_name || "" };
     }
     const live = new Set(list.map((a) => a.address));
@@ -337,10 +379,13 @@ export default class Office extends View {
     const slot = A.SLOT * P;
     const row = [
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
-      ["bench", A.w("chair-side-sky") + A.w("desk-wood-xl") - 3, 16, 1],
-      ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
-      ["couch", A.w("couch-lavender"), 4], ["armchair", A.w("armchair"), 6, 2], ["lamp", A.w("floorlamp"), 6, 3],
-      ["tree", A.w("cattree"), 8, 3], ["plantR", A.w("monstera"), 0],
+      // after the safe, just the room the gear locker needs against the wall before the table
+      ["treasure", 30 * S, 14 + A.w("gear-locker") * GEAR_SCALE / S, 2],
+      ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("bar-counter") * BAR_SCALE, 26], ["cooler", A.w("cooler"), 30],
+      ["couch", A.w("couch-lavender"), 4], ["lamp", A.w("floorlamp"), 6, 3],
+      ["tree", A.w("cattree"), 8, 3],
+      // the back-wall monstera's corner, past the lounge
+      ["plantR", A.w("monstera") * 0.6, 0],
     ].map(([key, w, gap, drop = 0]) => ({ key, w, gap: gap * S, drop }));
     const total = () => row.reduce((n, p) => n + p.w + p.gap, 0);
     // What the room can't do without: everything but the extras (drop 3). The scale shrinks to fit it.
@@ -350,6 +395,8 @@ export default class Office extends View {
     const at = {};
     let x = Math.max(12, Math.round((W - total()) / 2));
     for (const p of row) { at[p.key] = x; x += p.w + p.gap; }
+    // the monstera stands back against the wall at the room's right end, behind the lounge
+    at.plantR = x - A.w("monstera");
     const x0 = at.desks;
     // The heist table, and who sits where round it.
     const table = { x: x0 + T.TABLE.reach * S, w: T.tableLength(deskCount) * S, top: floorY - T.TABLE.top * S };
@@ -372,13 +419,26 @@ export default class Office extends View {
   }
 
   // Picks the cat's next stop: a nap on an empty desk, or a sit somewhere on the floor.
-  wanderCat() {
+  wanderCat(force = false) {
     const g = this.g;
     if (!g) return false;
     const c = this.cat;
+    if (c.goal === "play" && !force) return false;
     if (c.goal === "sleep" && this.away.includes(c.desk) && Date.now() - c.since < 60000) return false;
-    if (this.away.length && Math.random() < 0.45) {
+    if (["couch", "perch", "groom"].includes(c.goal) && Date.now() - c.since < 45000) return false;
+    const roll = Math.random();
+    if (this.away.length && roll < 0.3) {
       this.cat = { goal: "sleep", desk: this.away[Math.floor(Math.random() * this.away.length)], since: Date.now() };
+    } else if (roll < 0.45 && !this.napping) {
+      // curled up on the end of the couch
+      this.cat = { goal: "couch", desk: null, since: Date.now() };
+    } else if (roll < 0.6) {
+      // up on the heist table, keeping watch over the plans
+      this.cat = { goal: "perch", desk: null, x: Math.round(g.table.x + g.table.w * (0.3 + Math.random() * 0.4)), since: Date.now() };
+    } else if (roll < 0.75) {
+      // washing, somewhere on the floor
+      const span = g.couchX + A.w("couch-lavender") - g.x0;
+      this.cat = { goal: "groom", desk: null, x: Math.round(g.x0 + Math.random() * span), since: Date.now() };
     } else {
       const span = g.couchX + A.w("couch-lavender") - g.x0;
       this.cat = { goal: "sit", desk: null, x: Math.round(g.x0 + Math.random() * span), since: Date.now() };
@@ -420,21 +480,61 @@ export default class Office extends View {
     const courierTrip = party ? Math.max(400, Math.hypot(counter.x - g.door.x, counter.y - g.door.y) / WALK_SPEED) : 0;
     const pizzaHere = party && now >= party.start + courierTrip;
 
-    // Where everyone goes. Long idlers take the couch while there's room; the rest
-    // gather around the cooler (or the pizza), alternating sides, further out each pair.
+    // Where everyone goes. Laying low, each moves between the bar, the cooler, the couch and
+    // the cat, a few minutes at each (lib/idle.js); when the pizza's in, all go to the pizza.
     const idle = here.filter((a) => a.status === "idle").sort((a, b) => this.idleSince[a.address] - this.idleSince[b.address]);
-    const nappers = pizzaHere ? [] : idle.filter((a) => now - this.idleSince[a.address] > NAP_AFTER).slice(0, COUCH_SEATS);
-    const chatters = idle.filter((a) => !nappers.includes(a) && !this.gather?.addrs.includes(a.address));
-    this.idleNow = chatters.map((a) => a.address); // the board draws chatters, never the couch sleepers
+    const plan = pizzaHere ? {} : idlePlan(idle.map((a) => ({ address: a.address, since: this.idleSince[a.address] })), now,
+      { couchSeats: COUCH_SEATS, cat: true });
+    const free = (a) => !this.gather?.addrs.includes(a.address);
+    const nappers = idle.filter((a) => plan[a.address] === "couch");
+    const barflies = idle.filter((a) => plan[a.address] === "bar" && free(a));
+    const player = idle.find((a) => plan[a.address] === "cat" && free(a));
+    const chatters = idle.filter((a) => (pizzaHere || plan[a.address] === "cooler") && free(a));
+    this.turn = {};
+    this.idleNow = [...chatters, ...barflies].map((a) => a.address); // the board draws the awake, never the couch sleepers
     const place = {};
     nappers.forEach((a, k) => { place[a.address] = { spot: "couch", x: g.couchX + (17 + k * 26) * S, y: g.floorY - 8 * S, face: 1 }; });
-    const hub = pizzaHere ? { left: g.zoneX - 12 * S, right: g.zoneX + A.w("counter") + 12 * S }
+    const hub = pizzaHere ? { left: g.zoneX - 12 * S, right: g.zoneX + A.w("bar-counter") * BAR_SCALE + 12 * S }
       : { left: g.coolerX - 13 * S, right: g.coolerX + A.w("cooler") + 13 * S };
     chatters.forEach((a, k) => {
       const left = k % 2 === 0;
       const ring = Math.floor(k / 2) * 20 * S;
       place[a.address] = { spot: pizzaHere ? "pizza" : "cooler", x: left ? hub.left - ring : hub.right + ring, y: g.floorY, face: left ? 1 : -1 };
+      this.turn[a.address] = k % 2;
     });
+    // At the bar: standing along its front, a drink in hand.
+    barflies.forEach((a, k) => {
+      place[a.address] = { spot: "bar", x: g.zoneX + (14 + k * CROWD_GAP) * S, y: g.floorY, face: k % 2 ? -1 : 1 };
+    });
+    // At the safe: beside it, working the dial, then a look at the haul (see SAFE_CYCLE).
+    const safeVisitor = idle.find((a) => plan[a.address] === "safe" && free(a));
+    const safeX = g.at.treasure ?? g.doorX + A.w("door") + 40 * S;
+    if (safeVisitor) {
+      place[safeVisitor.address] = { spot: "safe", x: safeX + 38 * S, y: g.floorY, face: -1 };
+      const t = Date.now() % SAFE_CYCLE;
+      this.safeVisitOpen = t >= SAFE_OPENS && t < SAFE_SHUTS;
+      this.safePhase = t < SAFE_OPENS ? "dial" : t < SAFE_SHUTS ? "look" : "shut";
+      if (!this.safeTick) {
+        this.safeTick = true;
+        const next = t < SAFE_OPENS ? SAFE_OPENS - t : t < SAFE_SHUTS ? SAFE_SHUTS - t : SAFE_CYCLE - t;
+        cx.timer.after(next + 30, (cx) => { this.safeTick = false; cx.notify(); });
+      }
+    } else this.safeVisitOpen = false;
+    // At the gear locker: in front of it, going through the kit.
+    const gearVisitor = idle.find((a) => plan[a.address] === "gear" && free(a));
+    if (gearVisitor && g.at.treasure != null) {
+      const gearW = A.w("gear-locker") * GEAR_SCALE;
+      place[gearVisitor.address] = { spot: "gear", x: g.x0 - gearW / 2 - 2 * S, y: g.floorY, face: 1 };
+    }
+    // Playing with the cat by the cat tree (past the couch if there's no tree); the cat comes over.
+    if (player) {
+      const px = g.at.tree != null ? g.at.tree - 6 * S : g.couchX + A.w("couch-lavender") + 12 * S;
+      const mid = px + 14 * S;
+      place[player.address] = { spot: "cat", x: px, y: g.floorY + 6 * S, face: 1 };
+      // (its spot is worked out on every render: the strip's size can change under it)
+      if (this.cat.goal !== "play") this.cat = { goal: "play", desk: null, since: Date.now() };
+      this.cat.x = mid + 16 * S;
+    } else if (this.cat.goal === "play") this.wanderCat(true);
     // Looking at the objectives board, for a few seconds.
     if (this.boardInfo && this.gather) {
       const mid = this.boardInfo.rect.x + this.boardInfo.rect.w / 2;
@@ -447,13 +547,22 @@ export default class Office extends View {
       const s = g.seatOf(this.desk[a.address]);
       place[a.address] ??= { spot: "desk", x: s.x, y: s.y, face: s.face };
     }
+    // Nobody stands in anybody: whoever's up on the floor steps apart from the others.
+    const standing = Object.values(place).filter((p) => STANDING.has(p.spot));
+    separate(standing.map((p) => p.x), CROWD_GAP * S).forEach((x, k) => { standing[k].x = Math.round(x); });
+    this.peopleX = Object.values(place).map((p) => p.x);
     this.away = here.filter((a) => place[a.address].spot !== "desk").map((a) => this.desk[a.address]);
+    this.napping = nappers.length;
+    if (this.cat.goal === "couch" && nappers.length) this.wanderCat(true);
     if (this.cat.goal === "sleep" && !this.away.includes(this.cat.desk)) this.wanderCat();
 
     const hour = this.now.getHours();
     const dark = lightsDown(hour);
     const when = season(this.now);
-    const alarmed = here.filter((a) => a.status === "blocked" && now - (this.blockedSince[a.address] ?? now) > ALARM_AFTER);
+    // Blocked on a question (pending) is told apart from blocked on a permission.
+    this.asking = new Set(withPending(here, all).filter((a) => a.status === "pending").map((a) => a.address));
+    const alarmed = here.filter((a) => a.status === "blocked" && !this.asking.has(a.address) && now - (this.blockedSince[a.address] ?? now) > ALARM_AFTER);
+    const cornered = here.filter((a) => a.status === "blocked" && !this.asking.has(a.address));
     const people = here.map((a) => {
       const p = place[a.address];
       const start = this.started ? g.door : null;
@@ -485,6 +594,7 @@ export default class Office extends View {
       }).flat(),
     ];
 
+    this.feeds = list.slice(0, 4).map((a) => ({ name: (tabs[a.tab]?.name || a.tab_name || a.space_name || "?").toUpperCase(), status: a.status }));
     const hovered = here.find((a) => a.address === this.hovered);
     this.started = true;
 
@@ -492,6 +602,7 @@ export default class Office extends View {
       .on_size_change((size, cx) => { this.size = logicalSize(size, settings()?.zoom); cx.notify(); })
       .children([
         ...this.room(W, H, g, sky(hour), list, all, now, when),
+        ...this.treasure(g),
         ...tableScene,
         ...this.lounge(g, pizzaHere, when),
         ...here.flatMap((a) => this.interns(a, descendants(all, a.address), g)),
@@ -501,19 +612,23 @@ export default class Office extends View {
         ...(party ? [this.courier(party, counter, courierTrip, g, now, cx)] : []),
         this.kitty(g, cx),
         ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
-        ...this.windowLight(H, g, dark),
         ...this.vignette(W, H),
-        ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address])) : []),
+        ...this.spotlights(H, g, here),
+        ...this.highFives(g, here, place, now),
+        ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address]))
+          : cornered.length ? this.beacon(W, H, g, cornered[0]) : []),
         ...this.gatherBubble(),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
         ...(list.length ? [] : [this.sign(W, g)]),
         ...(this.allout ? allOutLayer(W, H, this.allout.count) : []),
+        ...this.haul(g),
         ...cardLayer(this.cards, W),
       ]);
   }
 
   room(W, H, g, s, list, all, now, when) {
-    const { P, S, wallBottom, zoneX } = g;
+    const { P, S, wallBottom } = g;
+    const zoneX = g.zoneX;
     const rail = wallBottom - 9 * P;
     // The hideout: an attic over a back-alley café, done up in the crew's colours to match
     // the calling card: near-black striped wallpaper, newspaper clippings about the crew pinned
@@ -548,19 +663,56 @@ export default class Office extends View {
     }));
     const blockedNow = list.some((a) => a.status === "blocked");
     const specials = [
-      (x) => D.callingCard(x + 1, 12, winH, blockedNow),
       (x) => D.portrait(x + 18, 10, winH + 6, star && (turns.get(star.address) ?? 0) > 0
         ? { who: this.who[star.address], name: star.space_name } : null),
       ...(remotes.length ? [(x) => D.videoWall(x + 4, 12, winH + 4, remotes)] : []),
     ];
-    const clockX = zoneX - A.w("clock-cat") - 16;
     const plate = this.boardInfo;
-    const busy = [[g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
+    // The calling card hangs in the middle, right over the heist table.
+    const cardX = Math.round(g.table.x + g.table.w / 2 - 62);
+    // The cat clock: midway between the calling card and the heist board.
+    const clockX = Math.round((cardX + 124 + zoneX) / 2 - A.w("clock-cat-red") / 2);
+    els.push(D.callingCard(cardX, 12, winH, blockedNow));
+    const busy = [[cardX - 16, cardX + 146], [g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
-    let pictures = 0, windows = 0;
-    this.windows = [];
-    const pane = (x) => { this.windows.push({ x, w: 120, sill: 18 + winH }); return D.windowPane(x, 18, 120, winH, s, weather, windows++); };
+    let pictures = 0, windows = 0, cork = false;
+    // remember the last window left of the calling card: the gear locker stands midway between
+    this.leftPaneEnd = null;
+    const pane = (x) => {
+      if (x + 120 <= cardX) this.leftPaneEnd = x + 120;
+      return D.windowPane(x, 18, 120, winH, s, weather, windows++);
+    };
+    this.cardX = cardX;
+    this.clipsAt = [];
+    // Either side of the calling card the wall is laid out by hand, pieces evenly spaced.
+    // Left, from the door to the card: a window, the WHO ARE THEY? clipping, then a picture (or
+    // the star's portrait / the video wall when there is one).
+    const doorEnd = busy[1][1], boardEnd = busy[2][1];
+    const gearW = A.w("gear-locker") * GEAR_SCALE;
+    const gearX = g.at.treasure == null ? null : g.x0 - gearW - 2 * S;
+    if (gearX != null && gearX - doorEnd > 124 && cardX - doorEnd > 140) {
+      // the window between the door and the gear locker, the clipping right over the locker
+      els.push(pane(spread(doorEnd, gearX, [120]).xs[0]));
+      const clipX = Math.round(gearX + gearW / 2 - 38);
+      this.clipsAt.push(clipX + 36);
+      els.push(this.clipping(clipX, 30, CLIPPINGS[0]));
+      // and in what's left before the card, the star's portrait, the video wall or a picture
+      const third = specials.length ? { w: 120, draw: (x) => specials.shift()(x) }
+        : { w: A.w(PICTURES[0][0]), draw: (x) => D.picture(x, 22, PICTURES[pictures++]) };
+      const rest = spread(clipX + 76, cardX - 16, [third.w], 14);
+      if (rest.kept) els.push(third.draw(rest.xs[0]));
+      busy.push([doorEnd, cardX - 16]);
+    }
+    // Right, from the heist board to the wall's end: the investigation board, then a window.
+    if (W - 8 - boardEnd > 120) {
+      const right = [{ w: 104, draw: (x) => D.corkBoard(x, 12, winH, 7) },
+        { w: 120, draw: (x) => pane(x) }];
+      const { xs, kept } = spread(boardEnd, W - 8, right.map((p) => p.w), 6);
+      for (let i = 0; i < kept; i++) { const e = right[i].draw(xs[i]); Array.isArray(e) ? els.push(...e) : els.push(e); }
+      busy.push([boardEnd, W]);
+      cork = true;
+    }
     for (let x = 16, k = 0, side = 0; x < W - 40;) {
       const hit = busy.find(([a, b]) => x + 120 > a && x < b);
       if (hit) { x = hit[1]; continue; }
@@ -578,13 +730,18 @@ export default class Office extends View {
         continue;
       }
       if (x + 120 > W - 8) break;
-      if (k % 2 === 1 && specials.length) els.push(specials.shift()(x));
+      // The investigation board takes the first spot past the heist board.
+      let corkHere = false;
+      if (!cork && x > zoneX) { cork = corkHere = true; els.push(D.corkBoard(x - 2, 12, winH, 7)); }
+      else if (k % 2 === 1 && specials.length) els.push(specials.shift()(x));
       else if (k % 5 === 4) {
         const pic = PICTURES[pictures++ % PICTURES.length];
         els.push(D.picture(x + 60 - A.w(pic[0]) / 2, 22, pic));
       } else els.push(pane(x));
       const gap = x + 170;
+      // Next to the investigation board, the surveillance wall.
       if (!busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end)
+        if (k % 2 === 0) this.clipsAt.push(gap);
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
           : D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
       k++;
@@ -596,15 +753,13 @@ export default class Office extends View {
     els.push(D.clock(clockX, 16, clock(this.now)));
     const board = withPending(list, all);
     const count = (st) => board.filter((a) => a.status === st).length;
-    const napping = list.filter((a) => this.at[a.address]?.spot === "couch").length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
     els.push(D.whiteboard(zoneX, 14, [
       ["#f0b43c", "ON THE JOB", count("working")],
       ["#7fc28a", "STOLEN", count("done")],
       ["#ff3b4e", "CORNERED", count("blocked")],
-      ["#c79bff", "NEED INTEL", count("pending"), count("pending") > 0],
-      ["#9a8e96", "LAYING LOW", count("idle") - napping],
-      ["#8fa8ff", "ASLEEP", napping, napping > 0],
+      ["#c79bff", "NEED INTEL", count("pending")],
+      ["#9a8e96", "LAYING LOW", count("idle")],
       ["#ff9a5c", "ROOKIES", interns, interns > 0],
       ["#ff3b4e", "PIZZA!!", undefined, Boolean(this.party)],
     ]));
@@ -625,25 +780,25 @@ export default class Office extends View {
     const f = g.floorY;
     const under = (name, x) => shade(x + A.w(name) / 2, f - S, A.w(name) + 6 * S, 7 * S, 0.3);
     const els = [
-      under("counter", at.counter), under("cooler", at.cooler), under("couch-lavender", at.couch),
+      shade(at.counter + A.w("bar-counter") * BAR_SCALE / 2, f - S, A.w("bar-counter") * BAR_SCALE + 6 * S, 7 * S, 0.3), under("cooler", at.cooler), under("couch-lavender", at.couch),
       ...(at.armchair == null ? [] : [under("armchair", at.armchair)]),
       ...(at.lamp == null ? [] : [shade(at.lamp + A.w("floorlamp") / 2, f - S, 18 * S, 5 * S)]),
       ...(at.tree == null ? [] : [under("cattree", at.tree)]),
-      under("monstera", at.plantR), shade(at.plantL + A.w("fig") / 2, f - S, A.w("fig"), 6 * S),
+      shade(at.plantL + A.w("fig") / 2, f - S, A.w("fig"), 6 * S),
       A.still("rug", g.coolerX + A.w("cooler") / 2 - A.w("rug") / 2, f + 10 * S),
-      A.still("counter", at.counter, f),
-      ...(pizzaHere ? [A.still("pizza-open", at.counter + 15 * S, f - 26 * S)] : []),
+      A.still("bar-counter", at.counter, f, S * BAR_SCALE),
+      ...this.steam(at.counter + 9 * S * BAR_SCALE, f - 36 * S * BAR_SCALE, S, 7),
+      ...this.bar(g),
+      ...(pizzaHere ? [A.still("pizza-open", at.counter + 18 * S * BAR_SCALE, f - 24 * S * BAR_SCALE)] : []),
       A.still("cooler", at.cooler, f),
       A.still("couch-lavender", at.couch, f),
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),
-      ...(at.bench == null ? [] : this.bench(g)),
       ...(at.lamp == null ? [] : [A.still("floorlamp", at.lamp, f)]),
       ...(at.tree == null ? [] : [A.still("cattree", at.tree, f), A.still("t-catbowl", at.tree - 6 * S, f + 5 * S), A.still("t-yarn", at.tree + 30 * S, f + 6 * S)]),
-      A.still("monstera", at.plantR, f),
       when === "winter" ? A.still("xmastree", at.plantL - 5 * S, f) : A.still("fig", at.plantL, f),
     ];
     if (when === "halloween") els.push(
-      A.still("pumpkin", at.plantL + 14 * S, f + 4 * S), A.still("pumpkin", at.plantR - 16 * S, f + 4 * S),
+      A.still("pumpkin", at.plantL + 14 * S, f + 4 * S), A.still("pumpkin", at.plantR - 16 * S, g.wallBase + 6 * S),
       A.still("pumpkin", at.couch - 22 * S, f + 4 * S));
     return els;
   }
@@ -663,25 +818,6 @@ export default class Office extends View {
       div().absolute().left(x).top(y).w(w).h(h).child(A.still("emblem-mask", 0, h, k)).loop("opacity", pulse),
       div().absolute().left(x + w / 2 - S).top(y - 10).w(1).h(10).bg("#1a1216"),
     ];
-  }
-
-  // Light through the windows, falling across the room: warm by day, moonlight by night,
-  // with a few motes of dust drifting in it.
-  windowLight(H, g, dark) {
-    const S = g.S, els = [];
-    const tint = dark ? ["#9ab8ff2a", "#9ab8ff00"] : ["#ffd98a3a", "#ffd98a00"];
-    for (const [n, w] of (this.windows ?? []).entries()) {
-      const drop = H - w.sill, lean = drop * 0.45;
-      els.push(div().absolute().left(w.x).top(w.sill).w(w.w + lean).h(drop)
-        .child(shape(0, 0, w.w + lean, drop, [[0.04, 0], [w.w / (w.w + lean) - 0.04, 0], [1, 1], [lean / (w.w + lean), 1]],
-          Background.linear_gradient(180, tint[0], tint[1]))));
-      for (let m = 0; m < 3; m++) {
-        const mx = w.x + 20 + ((n * 37 + m * 41) % (w.w - 20)), my = w.sill + 20 + m * 22;
-        els.push(div().absolute().left(mx).size(S).rounded_full().bg(dark ? "#cfe0ff" : "#fff3c4").opacity(0.5)
-          .loop("top", { from: my, to: my - 18, period: 7000 + m * 1700 + n * 500, easing: "ease-in-out" }));
-      }
-    }
-    return els;
   }
 
   // Light from the screens on the faces of whoever is working at the table.
@@ -733,32 +869,213 @@ export default class Office extends View {
     return A.still(k % 2 ? "chair-front-black" : "chair-front-crimson", s.x - 14 * S, g.floorY - 15 * S);
   }
 
-  // The heist table: a heavy wooden table with a red runner, the plans and a candle on it.
+  // The heist table: a heavy dark-wood table. A thick bevelled top with grain, an apron of
+  // raised panels under a brass strip, turned legs, and a red velvet runner hanging over the
+  // front with a gold fringe and the crew's mask stitched on it. The plans and a candle on top.
   heistTable(g, when) {
     const S = g.S, f = g.floorY;
     const { x, w, top } = g.table;
     const mid = x + w / 2;
-    const els = [
-      shade(mid, f - S, w + 16 * S, 8 * S, 0.35),
-      div().absolute().left(x + 2 * S).top(top).w(5 * S).h(f - top).bg("#2a170d"),
-      div().absolute().left(x + w - 7 * S).top(top).w(5 * S).h(f - top).bg("#2a170d"),
-      div().absolute().left(x + S).top(top + 5 * S).w(w - 2 * S).h(f - top - 9 * S).bg("#3e2416"),
-    ];
-    for (let px = x + 14 * S; px < x + w - 8 * S; px += 14 * S) els.push(div().absolute().left(px).top(top + 6 * S).w(S).h(f - top - 11 * S).bg("#2e1a10"));
+    const WOOD = { dark: "#1e110a", deep: "#2a170d", base: "#3e2416", mid: "#53311d", light: "#6b4128", edge: "#8a5636", shine: "#a8703f" };
+    const box = (l, t, bw, bh, c) => div().absolute().left(l).top(t).w(bw).h(bh).bg(c);
+    const els = [];
+    // turned legs, set in from the ends
+    for (const lx of [x + 3 * S, x + w - 10 * S]) {
+      els.push(
+        box(lx + S, top + 4 * S, 5 * S, f - top - 4 * S, WOOD.deep),
+        box(lx + S, top + 4 * S, S, f - top - 4 * S, WOOD.mid),
+        div().absolute().left(lx).top(f - 12 * S).w(7 * S).h(5 * S).rounded(2 * S).bg(WOOD.base).border_1().border_color(WOOD.dark),
+        div().absolute().left(lx).top(f - 3 * S).w(7 * S).h(3 * S).rounded_t(S).bg(WOOD.deep).border_1().border_color(WOOD.dark),
+      );
+    }
+    // the apron: a run of raised panels
+    const ax = x + S, aw = w - 2 * S, at = top + 5 * S, ah = Math.max(10 * S, f - top - 17 * S);
+    els.push(box(ax, at, aw, ah, WOOD.base), box(ax, at + ah, aw, S, WOOD.dark));
+    const n = Math.max(3, Math.round(aw / (26 * S)));
+    const pw = (aw - (n + 1) * 2 * S) / n;
+    for (let k = 0; k < n; k++) {
+      const px = ax + 2 * S + k * (pw + 2 * S), py = at + 2 * S, ph = ah - 4 * S;
+      els.push(
+        box(px, py, pw, ph, WOOD.deep),
+        box(px + S, py + S, pw - 2 * S, ph - 2 * S, WOOD.mid),
+        box(px + S, py + S, pw - 2 * S, S, WOOD.light),
+        box(px + S, py + ph - 2 * S, pw - 2 * S, S, WOOD.base),
+        box(px + 2 * S, py + 3 * S, pw - 4 * S, ph - 6 * S, WOOD.base),
+        box(px + 2 * S + (k % 2 ? pw * 0.3 : pw * 0.55), py + 4 * S, S, ph - 8 * S, WOOD.deep).opacity(0.6),
+      );
+    }
+    // the brass strip under the top, with a stud at each end
+    els.push(box(ax, at, aw, S, "#c9a24a"), box(ax, at + S, aw, S / 2, "#6a4a1c"),
+      div().absolute().left(ax + S).top(at - S / 2).size(2 * S).rounded_full().bg("#e8c868"),
+      div().absolute().left(ax + aw - 3 * S).top(at - S / 2).size(2 * S).rounded_full().bg("#e8c868"));
+    // the top: thick, bevelled, with grain
+    const tx = x - 4 * S, tw = w + 8 * S;
     els.push(
-      div().absolute().left(x + S).top(f - 5 * S).w(w - 2 * S).h(S).bg("#2a170d"),
-      div().absolute().left(mid - w * 0.2).top(top + 3 * S).w(w * 0.4).h(13 * S).bg("#8e1a28"),
-      div().absolute().left(mid - w * 0.2).top(top + 15 * S).w(w * 0.4).h(S).bg("#c42a38"),
-      div().absolute().left(x - 3 * S).top(top).w(w + 6 * S).h(4 * S).bg("#6b4128"),
-      div().absolute().left(x - 3 * S).top(top).w(w + 6 * S).h(S).bg("#8a5636"),
-      div().absolute().left(x - 3 * S).top(top + 4 * S).w(w + 6 * S).h(S).bg("#1e110a"),
-      // the plans, unrolled, and a rolled-up spare
-      div().absolute().left(mid - 16 * S).top(top - S).w(30 * S).h(S).bg("#d8e6f5"),
-      div().absolute().left(mid - 15 * S).top(top - 2 * S).w(28 * S).h(S).bg("#2f5d9a"),
-      div().absolute().left(mid + 16 * S).top(top - 3 * S).w(12 * S).h(3 * S).rounded(S).bg("#3d6fb0"),
-      A.still(when === "winter" ? "t-snowglobe" : "t-candle", mid - 22 * S, top + S),
+      box(tx, top, tw, 5 * S, WOOD.light),
+      box(tx, top, tw, S, WOOD.shine),
+      box(tx + S, top + S, tw - 2 * S, S, WOOD.edge),
+      box(tx, top + 4 * S, tw, S, WOOD.base),
+      box(tx + 2 * S, top + 5 * S, tw - 4 * S, S, WOOD.dark),
+    );
+    for (let gx = tx + 9 * S, k = 0; gx < tx + tw - 14 * S; gx += 19 * S, k++)
+      els.push(box(gx, top + 2 * S + (k % 2) * S, (k % 3 ? 8 : 12) * S, S / 2, WOOD.base).opacity(0.7));
+    // the velvet runner over the front, the fringe, the mask stitched on it
+    const rw = Math.min(w * 0.36, 70 * S), rx = mid - rw / 2, rh = Math.min(ah, 18 * S);
+    els.push(
+      box(rx, top - S, rw, S, "#b02434"),
+      box(rx, top, rw, 5 * S, "#8e1a28"),
+      box(rx, at - S, rw, rh, "#7d1724"),
+      box(rx, at - S, S, rh, "#a8222f"),
+      box(rx + rw - S, at - S, S, rh, "#4e0f19"),
+      box(rx + rw * 0.33, at, S / 2, rh - 2 * S, "#5e121c"),
+      box(rx + rw * 0.66, at, S / 2, rh - 2 * S, "#5e121c"),
+      box(rx, at + rh - 2 * S, rw, S, "#c9a24a"),
+    );
+    for (let fx = rx + S; fx < rx + rw - S; fx += 2 * S) els.push(box(fx, at + rh - S, S, 2 * S, "#e0b84a"));
+    const k = S * 0.5;
+    els.push(div().absolute().left(mid - 17 * k).top(at + rh / 2 - 9 * k - S).w(34 * k).h(17 * k).opacity(0.9).child(A.still("emblem-mask", 0, 17 * k, k)));
+    // on top: the plans, unrolled, a rolled-up spare, and a candle
+    els.push(
+      box(mid - 18 * S, top - S, 34 * S, S, "#d8e6f5"),
+      box(mid - 17 * S, top - 2 * S, 32 * S, S, "#2f5d9a"),
+      box(mid - 6 * S, top - 2 * S, 3 * S, S, "#d01e2c"),
+      div().absolute().left(mid + 18 * S).top(top - 3 * S).w(12 * S).h(3 * S).rounded(S).bg("#3d6fb0").border_1().border_color("#1d3a60"),
+      A.still(when === "winter" ? "t-snowglobe" : "t-candle", mid - 26 * S, top + S),
     );
     return els;
+  }
+
+  // When someone finishes with a teammate working beside them at the table: a high five.
+  highFives(g, here, place, now) {
+    const hf = this.highFive;
+    if (!hf || now > hf.until || place[hf.address]?.spot !== "desk") return [];
+    const S = g.S;
+    const mine = g.seatOf(this.desk[hf.address]);
+    const mate = here.filter((a) => a.address !== hf.address && place[a.address]?.spot === "desk")
+      .map((a) => g.seatOf(this.desk[a.address])).sort((p, q) => Math.abs(p.x - mine.x) - Math.abs(q.x - mine.x))[0];
+    if (!mate || Math.abs(mate.x - mine.x) > 70 * S) return [];
+    const mid = (mine.x + mate.x) / 2, y = Math.min(mine.y, mate.y) - 58 * S;
+    return [
+      div().absolute().top(y).text_size(14).child("✋").loop("left", { from: mid - 22, to: mid - 12, period: 500 }),
+      div().absolute().top(y).text_size(14).child("✋").loop("left", { from: mid + 8, to: mid - 2, period: 500 }),
+      div().absolute().left(mid - 10).top(y - 14).text_size(11).font_bold().text_color("#f0c040").child("✦ ✦")
+        .loop("opacity", { from: 0, to: 1, period: 500 }),
+    ];
+  }
+
+  // A violet spotlight from the ceiling on whoever is waiting on an answer from you.
+  spotlights(H, g, here) {
+    const S = g.S, els = [];
+    for (const a of here) {
+      if (!this.asking?.has(a.address)) continue;
+      const at = this.at[a.address];
+      if (!at) continue;
+      const top = 0, foot = at.y, wTop = 10 * S, wBot = 44 * S;
+      els.push(shape(at.x - wBot / 2, top, wBot, foot - top, [[0.5 - wTop / wBot / 2, 0], [0.5 + wTop / wBot / 2, 0], [1, 1], [0, 1]],
+        Background.linear_gradient(180, "#b07cff10", "#b07cff55")).loop("opacity", { from: 0.75, to: 1, period: 1800, easing: "ease-in-out" }));
+      els.push(div().absolute().left(at.x - wBot / 2).top(foot - 4 * S).w(wBot).h(8 * S).rounded_full().bg("#b07cff").opacity(0.3));
+    }
+    return els;
+  }
+
+  // While someone is cornered (blocked on a permission): a red beacon on the ceiling over
+  // them, its beam sweeping the room. After a while it becomes the full alarm.
+  beacon(W, H, g, a) {
+    const S = g.S;
+    const x = g.tableSpot(this.desk[a.address] ?? 0);
+    return [
+      div().absolute().left(0).top(0).w(W).h(H).bg("#ff2a2a").loop("opacity", { from: 0, to: 0.05, period: 1100, easing: "ease-in-out" }),
+      div().absolute().top(-H * 0.2).w(Math.min(260, W / 3)).h(H * 1.4).rounded_full().bg("#ff3a3a").opacity(0.1)
+        .loop("left", { from: -Math.min(260, W / 3), to: W, period: 2400, easing: "ease-in-out" }),
+      div().absolute().left(x - 6 * S).top(0).w(12 * S).h(4 * S).rounded_b(4 * S).bg("#ff3b4e").border_1().border_color("#1a1216")
+        .loop("opacity", { from: 0.5, to: 1, period: 550 }),
+    ];
+  }
+
+  // The back wall by the door: the gear locker and the safe, where the day's loot is kept:
+  // hover the safe and it swings open, the haul on a card over it.
+  // Behind the table and whoever walks past.
+  treasure(g) {
+    const S = g.S, base = g.wallBase + 2 * S;
+    const safeX = g.at.treasure ?? g.doorX + A.w("door") + 40 * S;
+    const w = A.w("gear-locker") * GEAR_SCALE;
+    // the gear locker: in the room left before the heist table, clear of the end chair
+    const gearX = g.at.treasure == null ? null : g.x0 - w - 2 * S;
+    // and over it, on the wall, the WHO ARE THEY? clipping (unless the wall already hung one there)
+    const mid = gearX == null ? null : gearX + w / 2;
+    const clip = mid != null && !(this.clipsAt ?? []).some((c) => Math.abs(c - mid) < 90);
+    const plant = A.w("monstera");
+    return [
+      shade(g.at.plantR + plant / 2, base - S, plant + 4 * S, 6 * S),
+      A.still("monstera", g.at.plantR, base),
+      ...(gearX == null ? [] : this.gear(g, base, gearX)),
+      ...this.safe(g, this.safeHover || this.safeVisitOpen || Date.now() < (this.safeOpen ?? 0), safeX, base),
+    ];
+  }
+
+  // The crew's safe, against the wall: heavy steel, a dial and a handle. Each job done, its
+  // door swings open for a moment on the gold inside.
+  safe(g, open, x, f) {
+    const S = g.S;
+    const w = 26 * S, h = 30 * S, top = f - h;
+    this.safeBox = { x, y: top, w, h };
+    const els = [
+      shade(x + w / 2, f - S, w + 6 * S, 6 * S),
+      div().absolute().left(x + 2 * S).top(f - 2 * S).w(4 * S).h(2 * S).bg("#15161c"),
+      div().absolute().left(x + w - 6 * S).top(f - 2 * S).w(4 * S).h(2 * S).bg("#15161c"),
+      div().absolute().left(x).top(top).w(w).h(h - 2 * S).rounded(2 * S).bg("#3a3d48").border_2().border_color("#15161c"),
+      div().absolute().left(x + S).top(top + S).w(w - 2 * S).h(S).bg("#5a5f70"),
+    ];
+    const dx = x + 3 * S, dy = top + 3 * S, dw = w - 6 * S, dh = h - 8 * S;
+    if (open) {
+      els.push(
+        div().absolute().left(dx).top(dy).w(dw).h(dh).bg("#120e0c").border_1().border_color("#0a0709"),
+        A.still("safe-inside", dx, dy + dh, S), // 20x22 sprite px: the door opening, exactly
+        div().absolute().left(dx).top(dy).w(dw).h(dh).bg("#ffd060").opacity(0.12).loop("opacity", { from: 0.05, to: 0.22, period: 600 }),
+        // the door, swung out towards the room
+        div().absolute().left(dx - 5 * S).top(dy - S).w(5 * S).h(dh + 2 * S).bg("#4a4e5c").border_1().border_color("#15161c"),
+        div().absolute().left(dx - 4 * S).top(dy + dh / 2 - 2 * S).w(2 * S).h(4 * S).rounded(S).bg("#c9ccd4"),
+      );
+    } else {
+      const cx0 = dx + dw / 2, cy0 = dy + dh / 2;
+      els.push(
+        div().absolute().left(dx).top(dy).w(dw).h(dh).rounded(S).bg("#4a4e5c").border_1().border_color("#15161c"),
+        div().absolute().left(dx - S).top(dy + 3 * S).w(2 * S).h(3 * S).bg("#22242c"),
+        div().absolute().left(dx - S).top(dy + dh - 6 * S).w(2 * S).h(3 * S).bg("#22242c"),
+        div().absolute().left(cx0 - 5 * S).top(cy0 - 5 * S).size(10 * S).rounded_full().bg("#c9ccd4").border_1().border_color("#15161c"),
+        div().absolute().left(cx0 - 3 * S).top(cy0 - 3 * S).size(6 * S).rounded_full().bg("#8a8f9c"),
+        div().absolute().left(cx0 - S / 2).top(cy0 - 5 * S).w(S).h(3 * S).bg("#d01e2c"),
+        div().absolute().left(dx + dw - 4 * S).top(cy0 - 4 * S).w(2 * S).h(8 * S).rounded(S).bg("#c9ccd4").border_1().border_color("#15161c"),
+      );
+    }
+    // the hover zone: the safe opens on the day's haul
+    els.push(div().id("safe").absolute().left(x - 5 * S).top(top).w(w + 5 * S).h(h).cursor_pointer()
+      .on_hover((hov, cx) => { this.safeHover = hov; cx.notify(); }));
+    return els;
+  }
+
+  // The bar over the kitchen counter: a dark shelf of bottles catching the light, and a record
+  // player at its end, notes drifting up while it plays.
+  bar(g) {
+    // the notes rising off the record player on the back-bar (tools/hideout-bar.py draws it)
+    const S = g.S * BAR_SCALE, f = g.floorY;
+    const rx = g.at.counter + 37 * S, ry = f - 62 * S;
+    return ["♪", "♫", "♪"].map((note, k) => div().absolute().left(rx + (2 + k * 4) * S).text_size(9).font_bold()
+      .text_color(k === 1 ? "#ff8a9a" : "#f4f1ea").child(note)
+      .loop("top", { from: ry - 4 * S, to: ry - 16 * S, period: 2600 + k * 700, easing: "ease-out" })
+      .loop("opacity", { from: 0.9, to: 0, period: 2600 + k * 700, easing: "ease-out" }));
+  }
+
+  // Steam curling up from something hot: a few soft puffs rising and fading, out of step.
+  steam(x, y, S, seed = 0) {
+    return [0, 1, 2].map((k) => div().absolute().left(x + ((k + seed) % 3 - 1) * S).w(3 * S).h(3 * S).rounded_full().bg("#f4f1ea")
+      .loop("top", { from: y, to: y - 12 * S, period: 2200 + k * 500 + (seed % 400), easing: "ease-out" })
+      .loop("opacity", { from: 0.75, to: 0, period: 2200 + k * 500 + (seed % 400), easing: "ease-out" }));
+  }
+
+  // A piece of loot, standing on `y` (its bottom), its left at `x`, drawn at scale `S`.
+  lootItem(kind, x, y, S) {
+    return A.still(`loot-${kind}`, x, y, S);
   }
 
   // What's at seat i: a laptop (seen from behind for the back row, side-on at the ends), a mug,
@@ -773,27 +1090,25 @@ export default class Office extends View {
     const top = g.table.top;
     const els = [];
     if (s.kind === "behind") {
-      const lx = s.x - 3 * S; // off to one side, so the face shows over it
-      els.push(
-        div().absolute().left(lx).top(top - 9 * S).w(17 * S).h(9 * S).rounded(S).bg("#1d1a22").border_1().border_color("#3a3540")
-          .child(div().absolute().left(6 * S).top(3 * S).w(5 * S).h(2 * S).rounded(S).bg("#d01e2c"))
-          .when(Boolean(glow), (el) => el.child(div().absolute().left(0).top(0).w_full().h(S).bg(glow))),
-        div().absolute().left(lx - 2 * S).top(top - S).w(21 * S).h(S).bg("#4a4550"),
-      );
+      // seen from behind, off to one side so the face shows over it; each agent keeps its lid
+      const lx = s.x - 5 * S;
+      const lid = `laptop-back-${a ? A.hashOf(a.address) % 3 : i % 3}`;
+      if (glow) els.push(div().absolute().left(lx + 2 * S).top(top - 18 * S).w(18 * S).h(8 * S).rounded(4 * S).bg(glow).opacity(0.3));
+      els.push(A.still(lid, lx, top + S));
+      if (glow) els.push(div().absolute().left(lx + 3 * S).top(top - 14 * S).w(16 * S).h(S).bg(glow).opacity(0.9));
     } else {
-      const dir = s.face; // the laptop opens away from whoever sits at it
-      const base = s.kind === "left" ? g.table.x + 2 * S : g.table.x + g.table.w - 18 * S;
-      const lid = s.kind === "left" ? base + 15 * S : base;
-      els.push(
-        div().absolute().left(base).top(top - 2 * S).w(16 * S).h(2 * S).bg("#4a4550"),
-        div().absolute().left(lid).top(top - 13 * S).w(2 * S).h(12 * S).bg("#1d1a22"),
-        ...(glow ? [div().absolute().left(lid - dir * 6 * S).top(top - 14 * S).w(6 * S).h(12 * S).rounded(3 * S).bg(glow).opacity(0.35)] : []),
-      );
+      // side-on at the ends: the screen faces whoever sits there, its light spilling their way
+      const dir = s.face;
+      const base = s.kind === "left" ? g.table.x + 2 * S : g.table.x + g.table.w - 20 * S;
+      const lid = s.kind === "left" ? base + 16 * S : base + 3 * S;
+      if (glow) els.push(div().absolute().left(lid - (dir > 0 ? 0 : 7 * S)).top(top - 14 * S).w(7 * S).h(12 * S).rounded(3 * S).bg(glow).opacity(0.35));
+      els.push(A.still(s.kind === "left" ? "laptop-side-l" : "laptop-side", base, top + S));
       if (branch) els.push(this.sticky(branch, base, top + 6 * S));
     }
     if (a) {
       const mugX = s.kind === "behind" ? s.x + 12 * S : s.kind === "left" ? g.table.x + 20 * S : g.table.x + g.table.w - 30 * S;
       els.push(A.still(mugOf(a), mugX, top + S));
+      if (!away && st !== "idle") els.push(...this.steam(mugX + 3 * S, top - 8 * S, S, A.hashOf(a.address)));
       if (branch && s.kind === "behind") els.push(this.sticky(branch, s.x - 12 * S, top + 18 * S));
       const plate = this.plate(a);
       const pw = s.kind === "behind" ? 38 * S : 62 * S;
@@ -806,26 +1121,42 @@ export default class Office extends View {
     return els;
   }
 
-  // The workbench in the corner: the crew's old desk, its screen on a map of the target.
-  bench(g) {
-    const S = g.S, f = g.floorY, x = g.at.bench;
-    const dx = x + A.w("chair-side-sky") - 3 * S;
-    const surf = f - A.surface(0);
-    const mx = dx + A.DESK.monitor * S;
-    const [sx, sy, sw, sh] = A.DESK.screen;
-    return [
-      shade(dx + A.w("desk-wood-xl") / 2, f - S, A.w("desk-wood-xl") + 4 * S, 7 * S),
-      A.still("chair-side-sky", x, f),
-      A.still("desk-wood-xl", dx, f),
-      A.still("monitor-white", mx, surf),
-      div().absolute().left(mx + sx * S).top(surf - sy * S).w(sw * S).h(sh * S).bg("#0f2a3a").overflow_hidden()
-        .child(div().absolute().left(2 * S).top(3 * S).w(9 * S).h(S).bg("#2f8fb0"))
-        .child(div().absolute().left(6 * S).top(3 * S).w(S).h(8 * S).bg("#2f8fb0"))
-        .child(div().absolute().left(13 * S).top(8 * S).w(7 * S).h(S).bg("#2f8fb0"))
-        .child(div().absolute().left(14 * S).top(5 * S).size(2 * S).rounded_full().bg("#ff3b4e").loop("opacity", { from: 0.3, to: 1, period: 900 })),
-      A.still("t-keyboard", dx + 2 * S, surf + S),
-      A.still("t-globe", dx + 4 * S, surf - 6 * S),
+  // The gear corner: the crew's open locker (spare masks, rope, a grappling hook, a crowbar, a
+  // flashlight, a lockpick roll) with a duffel bag at its foot.
+  gear(g, base, x) {
+    const S = g.S;
+    const w = A.w("gear-locker") * GEAR_SCALE;
+    return [shade(x + w / 2, base - S, w + 4 * S, 6 * S), A.still("gear-locker", x, base, S * GEAR_SCALE)];
+  }
+
+  // Hovering the safe: the day's haul, shown on a card over it.
+  haul(g) {
+    const b = this.safeBox;
+    if (!this.safeHover || !b) return [];
+    const S = g.S;
+    const count = lootToday(this.loot, dayOf(this.now));
+    const cw = Math.max(190, Math.round(4 * 15 * S * 1.2 + 70)), ch = count ? 134 : 54;
+    const x = Math.max(6, b.x + b.w / 2 - cw / 2), y = Math.max(4, b.y - ch - 8);
+    const els = [
+      div().absolute().left(x).top(y).w(cw).h(ch).rounded(4).bg("#121014").border_2().border_color("#d01e2c").shadow_lg().p(8)
+        .flex().flex_col().gap(2)
+        .child(div().text_size(9).font_bold().text_color("#d01e2c").child("TODAY'S HAUL"))
+        .child(div().text_size(13).font_bold().text_color("#f0c040")
+          .child(count ? `${count} job${count > 1 ? "s" : ""} pulled off` : "Empty… for now")),
+      div().absolute().left(b.x + b.w / 2 - 4).top(y + ch).size(8).bg("#d01e2c"),
     ];
+    if (count) {
+      // the pile, a pyramid: rows of 4, 3 and 2, each half a piece in from the one below
+      const pile = lootPile(count);
+      const s = S * 1.2, cell = 15 * s, rise = 11 * s;
+      const x0 = x + 12, base = y + ch - 6;
+      // each piece centred in its cell, so the rows line up whatever its size
+      els.push(...pile.items.map(({ kind, row, col }) => this.lootItem(kind,
+        x0 + col * cell + row * cell / 2 + (cell - A.w(`loot-${kind}`) / A.S * s) / 2, base - row * rise, s)));
+      if (pile.extra) els.push(div().absolute().left(x0 + 4 * cell + 8).top(base - 22).px(4).rounded(3).border_1().border_color("#d4a72c")
+        .text_size(11).font_bold().text_color("#f0c040").child(`+${pile.extra}`));
+    }
+    return els;
   }
   screen(st, screensaver, mx, surf) {
     const S = A.S;
@@ -1001,10 +1332,13 @@ export default class Office extends View {
     at.face = face;
     const st = a.status;
     const side = face < 0 ? "-l" : "";
-    const chatting = at.spot === "cooler" || at.spot === "pizza" || at.spot === "board";
+    const chatting = at.spot === "cooler" || at.spot === "pizza" || at.spot === "board" || at.spot === "bar";
+    const playing = at.spot === "cat";
+    const atSafe = at.spot === "safe", atGear = at.spot === "gear";
     // Behind the table there's no chair to type in: they lean over their laptop, bobbing.
     const behind = kind === "behind" && !walking;
-    const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap"
+    const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap" : playing ? "cheer"
+      : atSafe ? (this.safePhase === "look" ? "cheer" : "help") : atGear ? "help"
       : st === "done" ? "cheer" : st === "blocked" ? "help" : sits(st) ? (behind ? "lean" : `type${side}`) : "help";
     // Typing is a seated pose: up on the chair's seat, feet dangling.
     const lift = doing.startsWith("type") ? A.CHAIR.rise * S : 0;
@@ -1012,6 +1346,9 @@ export default class Office extends View {
     if (doing === "lean" && st === "working") body = div().absolute().size_full().child(body).loop("top", { from: 0, to: S, period: 260 + (A.hashOf(a.address) % 120) });
     if (lift) body = div().absolute().left(0).top(-lift).size_full().child(body);
     if (alarmed && !walking) body = div().absolute().size_full().child(body).loop("top", { from: 0, to: -2 * S, period: 300 });
+    // Breathing: a slow one-pixel rise, each at their own pace so they don't move together.
+    else if (!walking && doing !== "lean") body = div().absolute().size_full().child(body)
+      .loop("top", { from: 0, to: -S, period: 2400 + (A.hashOf(a.address) % 1100), easing: "ease-in-out" });
     const sweaty = doing.startsWith("type") && tab?.working_since && Date.now() - tab.working_since > SWEAT_AFTER;
     const sweat = sweaty ? [0, 1].map((k) => div().absolute().left((A.BOX_W / 2 + (k ? 9 : -12)) * S).w(2 * S).h(3 * S).rounded(2 * S).bg("#8fd0f5")
       .loop("top", { from: (A.BOX_H - 46 + k * 2) * S - lift, to: (A.BOX_H - 36 + k * 2) * S - lift, period: 900 + k * 300, easing: "ease-in" })) : [];
@@ -1022,8 +1359,16 @@ export default class Office extends View {
     let bubble = null;
     if (walking) bubble = null;
     else if (at.spot === "pizza") bubble = this.bubble(top, "#e8604f").frames(rotate(PIZZA_CHAT, pal % PIZZA_CHAT.length), 1800 + (pal % 900));
-    else if (at.spot === "cooler") bubble = this.bubble(top, "#5b4a5e").frames(rotate(CHAT, pal % CHAT.length), 2200 + (pal % 1500));
+    // At the cooler they take turns: one speaks while the other listens.
+    else if (at.spot === "cooler") bubble = this.bubble(top, "#5b4a5e").frames(rotate(CHAT, pal % CHAT.length), CHAT_TURN)
+      .loop("opacity", this.turn?.[a.address] ? { from: 1, to: 0, period: CHAT_TURN } : { from: 0, to: 1, period: CHAT_TURN });
     else if (napping) bubble = this.bubble(top, "#8b78d6").frames(["z", "zZ", "zZz", "zZ"], 900);
+    else if (at.spot === "bar") bubble = this.bubble(top, "#7a2a36").frames(rotate(BAR_CHAT, pal % BAR_CHAT.length), 2600 + (pal % 900));
+    else if (playing) bubble = this.bubble(top, "#c0507a").frames(rotate(CAT_CHAT, pal % CAT_CHAT.length), 2200);
+    else if (atSafe) bubble = this.safePhase === "look" ? this.bubble(top, "#b8860b").frames(["✨", "nice haul!", "💰"], 2000)
+      : this.bubble(top, "#5b4a5e").child(this.safePhase === "dial" ? "click… click…" : "🔒");
+    else if (atGear) bubble = this.bubble(top, "#5b4a5e").frames(rotate(GEAR_CHAT, pal % GEAR_CHAT.length), 2400);
+    else if (this.asking?.has(a.address)) bubble = this.bubble(top, "#7c4ddb").child("?").loop("opacity", { from: 0.6, to: 1, period: 900 });
     else if (alarmed) bubble = this.bubble(top, "#e05252").child("HELP!!").loop("opacity", { from: 0.5, to: 1, period: 400 });
     else if (st === "blocked") bubble = this.bubble(top, "#e05252").child("!").loop("opacity", { from: 0.5, to: 1, period: 700 });
     else if (st === "done") bubble = this.bubble(top - 4 * S, "#2f9a50").child("✓");
@@ -1057,17 +1402,30 @@ export default class Office extends View {
     const c = this.cat;
     const onDesk = c.goal === "sleep";
     const pos = onDesk ? g.deskPos(c.desk) : null;
-    const x = onDesk ? pos.x + (A.DESK.x + 16) * S : (c.x ?? g.couchX - 20 * S);
-    const y = onDesk ? pos.y - A.surface(c.desk) + 4 * S : g.floorY + 2 * S;
+    const couch = c.goal === "couch", perch = c.goal === "perch", play = c.goal === "play", groom = c.goal === "groom" || play;
+    let x = onDesk ? pos.x + (A.DESK.x + 16) * S : couch ? g.couchX + A.w("couch-lavender") - 16 * S
+      : perch ? (c.x ?? g.table.x + g.table.w * 0.4) : (c.x ?? g.couchX - 20 * S);
+    // never in front of anyone: on the table or on the floor, it settles where nobody is
+    if (perch) x = clearOf(x, this.peopleX ?? [], CAT_CLEAR * S, g.table.x + 10 * S, g.table.x + g.table.w - 10 * S);
+    else if (!onDesk && !couch && !play) x = clearOf(x, this.peopleX ?? [], CAT_CLEAR * S, g.x0, g.couchX + A.w("couch-lavender"));
+    const y = onDesk ? pos.y - A.surface(c.desk) + 4 * S : couch ? g.floorY - 13 * S : perch ? g.table.top + 2 * S
+      : play ? g.floorY + 8 * S : g.floorY + 2 * S;
     const at = this.walk("cat", `${c.goal}-${c.desk}-${c.since}`, x, y, CAT_SPEED, cx);
     const walking = Date.now() < at.until;
     if (walking) at.face = Math.sign(at.x - at.fromX) || 1;
+    else if (play) at.face = -1;
     const side = (at.face ?? 1) < 0 ? "-l" : "";
     return div().id("cat").absolute().left(at.x - (A.CAT_W / 2) * S).top(at.y - A.CAT_H * S).w(A.CAT_W * S).h(A.CAT_H * S)
       .transition("left", { duration: at.dur, easing: "ease-in-out" })
       .transition("top", { duration: at.dur, easing: "ease-in-out" })
-      .child(A.kitty((walking ? "walk" : onDesk ? "sleep" : "sit") + side))
-      .when(onDesk && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 + 12) * S).top(0).text_size(9).font_bold()
+      .child(groom && !walking
+        ? div().absolute().size_full().child(A.kitty("sit" + side)).loop("top", { from: 0, to: S, period: 420, easing: "ease-in-out" })
+        : A.kitty((walking ? "walk" : onDesk || couch ? "sleep" : "sit") + side))
+      .when(groom && !play && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 + (side ? -9 : 7)) * S).top(6 * S).size(2 * S).rounded_full().bg("#ff9ab0")
+        .loop("opacity", { from: 0, to: 1, period: 420 })))
+      .when(play && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 - 4) * S).text_size(10).text_color("#ff6b8a").child("♥")
+        .loop("top", { from: 0, to: -10 * S, period: 1400, easing: "ease-out" }).loop("opacity", { from: 1, to: 0, period: 1400, easing: "ease-out" })))
+      .when((onDesk || couch) && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 + 12) * S).top(0).text_size(9).font_bold()
         .text_color("#8b78d6").frames(["z", "zz", "zzz", ""], 800)));
   }
 

@@ -1,6 +1,6 @@
 // The room's fixtures: wall pieces, the door, weather in the windows, seasonal touches.
 // Each function returns elements positioned in the scene's px.
-import { div } from "gpui-kit";
+import { div, PathBuilder } from "gpui-kit";
 import { run } from "herdr";
 import * as A from "./art.js";
 import { cutout } from "./kit/ui.js";
@@ -111,8 +111,8 @@ export const hanging = (name, x) => A.still(name, x, A.h(name));
 // The cat clock: the time where its hands would be.
 export function clock(x, y, text) {
   const S = A.S;
-  return div().absolute().left(x).top(y).w(A.w("clock-cat")).h(A.h("clock-cat"))
-    .child(A.still("clock-cat", 0, A.h("clock-cat")))
+  return div().absolute().left(x).top(y).w(A.w("clock-cat-red")).h(A.h("clock-cat-red"))
+    .child(A.still("clock-cat-red", 0, A.h("clock-cat-red")))
     .child(div().absolute().left(3 * S).top(9 * S).w(17 * S).h(11 * S).flex().items_center().justify_center()
       .text_size(S >= 3 ? 11 : 8).font_bold().text_color(INK).child(text));
 }
@@ -139,7 +139,7 @@ export function whiteboard(x, y, rows) {
     .child(div().absolute().left(76).top(-1).size(2).rounded_full().bg("#fff3c4"));
 }
 
-// The crew's calling card, stuck to the wall with a dagger over a red card behind it: red
+// The crew's calling card, pinned to the wall over a red card behind it: red
 // corners, and the crew's emblem between two lines of ransom-note letters.
 // While someone is blocked a CAUGHT! stamp flashes across it.
 const CARD_THEME = { accent: "#d01e2c" };
@@ -172,20 +172,9 @@ export function callingCard(x, y, h, caught) {
       .child(cutout(CARD_THEME, "YOUR BUGS", small ? 9 : 11))
       .child(domino())
       .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11)));
-  const dagger = [
-    div().absolute().left(W / 2 - 3).top(-9).size(6).rounded_full().bg("#d4a72c"),
-    div().absolute().left(W / 2 - 2).top(-4).w(4).h(9).bg("#3a0a10"),
-    div().absolute().left(W / 2 - 2).top(-2).w(4).h(1).bg("#8e1a28"),
-    div().absolute().left(W / 2 - 2).top(1).w(4).h(1).bg("#8e1a28"),
-    div().absolute().left(W / 2 - 9).top(5).w(18).h(3).rounded(1).bg("#d4a72c"),
-    div().absolute().left(W / 2 - 2).top(8).w(4).h(12).bg("#c9ccd4"),
-    div().absolute().left(W / 2 - 2).top(8).w(1).h(12).bg("#ffffff"),
-    div().absolute().left(W / 2 - 1).top(20).w(2).h(2).bg("#c9ccd4"),
-  ];
   return div().absolute().left(x).top(y).w(W + 6).h(ch + 14)
     .child(div().absolute().left(5).top(12).w(W).h(ch).bg("#8e1a28"))
     .child(card)
-    .children(dagger)
     .when(caught, (el) => el.child(div().absolute().left(W - 66).top(ch - 8).px(4).rounded(2).bg("#121014ee")
       .border_2().border_color("#ff3b4e").text_size(12).font_bold().text_color("#ff3b4e").child("CAUGHT!")
       .loop("opacity", { from: 0.35, to: 1, period: 600 })));
@@ -270,4 +259,46 @@ export function alarm(W, H, x) {
     div().absolute().left(x - 40).top(0).w(80).h(30).rounded_full().bg("#ff5a5a").loop("opacity", { from: 0, to: 0.35, period: 450 }),
     A.still("t-siren", x - A.w("t-siren") / 2, A.h("t-siren")).loop("opacity", { from: 0.55, to: 1, period: 450 }),
   ];
+}
+
+// The crew's investigation board: cork in a dark frame, polaroids of the next targets (dusk
+// silhouettes, one circled, one crossed out), index cards, a map scrap, red pins and the red
+// string that ties it all together.
+const CORK = "#b07a48";
+export function corkBoard(x, y, h, seed = 0) {
+  // a simple board: three suspects' polaroids and a note, pinned and strung together in red
+  const W = 104, H = Math.max(56, Math.min(h + 4, 88));
+  const rnd = (k) => ((seed * 9301 + k * 49297) % 233280) / 233280;
+  const speck = Array.from({ length: 18 }, (_, k) => div().absolute().left(4 + rnd(k) * (W - 12)).top(4 + rnd(k + 40) * (H - 12))
+    .size(k % 3 ? 2 : 3).rounded_full().bg(k % 2 ? "#8e5f36" : "#c99462"));
+  const ph = Math.min(30, H * 0.42), pw = ph * 0.82;
+  const shots = [[8, 7, "circle"], [W - pw - 12, 6, null], [W / 2 - pw / 2 - 6, H - ph - 12, "cross"]];
+  const pins = [];
+  const photo = ([l, t, mark], k) => {
+    pins.push([l + pw / 2, t + 2]);
+    return div().absolute().left(l).top(t).w(pw).h(ph).bg("#f4f1ea").shadow_sm().p(2).pb(6)
+      .child(div().size_full().bg(k === 1 ? "#3a3550" : "#5a3a48").overflow_hidden()
+        .child(div().absolute().left(pw * 0.3).top(ph * 0.18).size(pw * 0.32).rounded_full().bg("#141018"))
+        .child(div().absolute().left(pw * 0.12).top(ph * 0.5).w(pw * 0.7).h(ph * 0.5).rounded_t(pw * 0.3).bg("#141018"))
+        .when(mark === "cross", (el) => el
+          .child(div().absolute().left(0).top(ph * 0.33).w(pw).h(2).bg("#d01e2c"))
+          .child(div().absolute().left(pw * 0.33).top(0).w(2).h(ph).bg("#d01e2c"))))
+      .when(mark === "circle", (el) => el.child(div().absolute().left(-3).top(-3).w(pw + 2).h(ph - 2).rounded_full().border_2().border_color("#d01e2cdd")));
+  };
+  const note = (l, t, w, lines) => {
+    pins.push([l + w / 2, t + 2]);
+    return div().absolute().left(l).top(t).w(w).bg("#f2ead6").shadow_sm().p(3).flex().flex_col().gap(2)
+      .child(div().h(2).w(w * 0.6).bg("#d01e2c"))
+      .children(Array.from({ length: lines }, (_, k) => div().h(1).w(k === lines - 1 ? w * 0.4 : w - 8).bg("#7a7468")));
+  };
+  const items = [...shots.map(photo), note(W - 40, H - 32, 30, 3)];
+  const order = [0, 1, 3, 2, 0];
+  let path = PathBuilder.stroke(1.5).move_to(pins[order[0]][0], pins[order[0]][1]);
+  for (const k of order.slice(1)) path = path.line_to(pins[k][0], pins[k][1]);
+  const string = div().absolute().left(0).top(0).w(W).h(H)
+    .child(globalThis.window.paint_path(path.build(), "#c4142a").absolute().left(0).top(0).size_full());
+  const pinDots = pins.map(([px, py]) => div().absolute().left(px - 3).top(py - 3).size(6).rounded_full().bg("#e02a3a").border_1().border_color("#5a0a14"));
+  return div().absolute().left(x).top(y).w(W).h(H).bg("#2a170d").p(4).shadow_lg()
+    .child(div().relative().size_full().bg(CORK).overflow_hidden()
+      .children(speck).children(items).child(string).children(pinDots));
 }

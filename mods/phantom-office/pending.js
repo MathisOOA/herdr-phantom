@@ -6,3 +6,8 @@ export function withPending(agents, terminals) {
   const asking = new Set(terminals.filter((k) => k.labels?.["claude.ask"]).map((k) => k.address));
   return agents.map((a) => (a.status === "blocked" && asking.has(a.address) ? { ...a, status: "pending" } : a));
 }
+
+// What the heist board shows, as a string: it changes when any agent's board status does.
+export function boardKey(agents, terminals) {
+  return withPending(agents, terminals).map((a) => `${a.address}=${a.status}`).sort().join(",");
+}
