@@ -1,9 +1,11 @@
-"""Make Pops a young adult like the rest of the crew: dark hair and brows, no white beard.
+"""Make Pops a young blond adult like the rest of the crew: golden hair and brows, no beard, no glasses.
 
 Reads the original sprites (p-pops*.png / .webp) from SRC and writes the younger ones to DST,
 to be dressed by thief-sprites.py afterwards. The grey of the hair, brows and beard is
-recoloured by where it sits: above the eyes or beside the face it becomes dark hair, on the
+recoloured by where it sits: above the eyes or beside the face it becomes blond hair, on the
 face below the eyes (and anywhere below the glasses) it becomes skin, below the chin (the beard over the chest) the vest.
+The glasses go too: in the band of the eyes, the frame's purple and the black of its arm across
+the cheek become skin, and the light blue glints on the lenses become the white of the eye.
 
     uv run --with pillow python tools/young-pops.py SRC DST
     uv run --with pillow python tools/thief-sprites.py DST OUT pops
@@ -15,7 +17,10 @@ spec = importlib.util.spec_from_file_location("thief", os.path.join(os.path.dirn
 T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)
 
 WHO = "pops"
-HAIR = ["#121424", "#1f2340", "#30365e", "#4a5282"]  # blue-black, dark to light
+HAIR = ["#6e4214", "#a8701f", "#d9a836", "#f3d572", "#fbeeb0"]  # blond, dark to light
+# Which way the face looks in each animation; in profile, the back of the head stays hair.
+FACING = {"walk": 1, "walk-l": -1, "type": 1, "drink": 1, "drink-l": -1}
+GLINT, WHITE = (0xbd, 0xe4, 0xf0), (0xf9, 0xfd, 0xfd)
 SKIN = ["#f5a882", "#fac397"]  # Pops' own skin, shade and light: a smooth chin where the beard was
 WRINKLES = {"#856773", "#9e706e"}  # the forehead's lines, smoothed into skin
 VEST = ["#27543c", "#356544", "#4c7c50"]
@@ -24,6 +29,11 @@ def is_grey(c):
     """The hair, brows and beard: low saturation, neither outline nor the shirt's bright white."""
     h, s, v = T.hsv(c)
     return s < 0.2 and 0.42 < v < 0.96
+
+def is_frame(c):
+    """The glasses' frame: a dark purple."""
+    h, s, v = T.hsv(c)
+    return 0.72 < h < 0.99 and s > 0.25 and v < 0.6
 
 def pick(ramp, rgb):
     return (*T.hexrgb(ramp[min(len(ramp) - 1, int(T.lum(rgb) / 256 * len(ramp)))]), 255)
@@ -38,14 +48,39 @@ def young(small, shift, anim=""):
     eye_bot = eye_top + 1 + T.EYES[WHO][1] - T.EYES[WHO][0] + 1  # below the glasses: the beard, even in profile
     x0, x1 = (face[0], face[2]) if face else (W // 3, 2 * W // 3)
     out = small.copy(); o = out.load()
+    facing = FACING.get(anim, 0)
+    skin_left = lambda x, y: any(skin_at(i, y) for i in range(0, x))
+    skin_right = lambda x, y: any(skin_at(i, y) for i in range(x + 1, W))
+    skin_at = lambda x, y: 0 <= x < W and 0 <= y < H and px[x, y][3] >= 128 and T.is_skin(px[x, y][:3], base)
+    def warm_at(x, y):
+        """Skin or its shadows: a warm orange, light enough."""
+        if not (0 <= x < W and 0 <= y < H) or px[x, y][3] < 128: return False
+        h, s_, v = T.hsv(px[x, y][:3])
+        return (h < 0.1 or h > 0.97) and s_ > 0.25 and v > 0.6
+    dark_at = lambda x, y: 0 <= x < W and 0 <= y < H and px[x, y][3] >= 128 and T.is_outline(px[x, y][:3])
+    eye_white = lambda x, y: 0 <= x < W and 0 <= y < H and px[x, y][3] >= 128 and px[x, y][:3] in (GLINT, WHITE)
+    for y in range(max(0, eye_top - 3), min(H, eye_bot + 5)):
+        for x in range(W):
+            c = px[x, y]
+            if c[3] < 128: continue
+            if c[:3] == GLINT: o[x, y] = (*WHITE, 255)
+            elif is_grey(c[:3]) and y <= eye_bot + 1 and any(eye_white(x + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                o[x, y] = (*WHITE, 255)  # the lens's grey glare over the eye
+            elif y < eye_top - 1: continue  # above the eyes, only the lens's glare
+            elif is_frame(c[:3]): o[x, y] = (*base, 255)
+            elif T.is_outline(c[:3]) and 2 < x < W - 3 and (warm_at(x, y + 1) or (dark_at(x, y + 1) and warm_at(x, y + 2))):
+                # the arm of the glasses: hair where it crosses the hair, skin on the cheek
+                above = px[x, y - 1]
+                o[x, y] = pick(HAIR, above[:3]) if above[3] >= 128 and is_grey(above[:3]) else (*base, 255)
     for y in range(H):
         for x in range(W):
             c = px[x, y]
             if c[3] >= 128 and y < eye_top and x0 <= x <= x1 and "#%02x%02x%02x" % c[:3] in WRINKLES:
                 o[x, y] = (*base, 255); continue
-            if c[3] < 128 or not is_grey(c[:3]): continue
+            if c[3] < 128 or not is_grey(c[:3]) or o[x, y] != c: continue  # done by the glasses' pass
             if y > chin: o[x, y] = pick(VEST, c[:3])
-            elif y > eye_bot or (y >= eye_top and x0 <= x <= x1): o[x, y] = pick(SKIN, c[:3])
+            elif (y > eye_bot and facing * (x - W / 2) >= -2) or (eye_top <= y <= eye_bot and skin_left(x, y) and skin_right(x, y)):
+                o[x, y] = pick(SKIN, c[:3])
             else: o[x, y] = pick(HAIR, c[:3])
     return out
 
