@@ -61,6 +61,9 @@ const PICTURES = [["pic-boat", "THE GETAWAY"], ["pic-cat"], ["pic-rocket", "NO T
 // What fills the wall either side of the room when the strip is wide, in this order.
 const WALL_FURNITURE = ["bookshelf", "fishtank", "claw", "vending", "fridge", "arcade", "lemontree", "printer", "snackcart", "coatrack", "armchair", "globe", "bonsai", "teatable", "catbox", "palm"];
 const HANGING = ["hang-ivy", "hang-pink"];
+// How wide the press round WHO ARE THEY? is: the clipping, the front page and the small one.
+const PRESS_W = 164;
+
 // Headlines on the newspaper clippings pinned between things on the wall.
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
 const COURIER = "courier";
@@ -705,11 +708,11 @@ export default class Office extends View {
       const clipX = Math.round(gearX + gearW / 2 - 38);
       this.clipsAt.push(clipX + 36);
       els.push(this.clipping(clipX, 30, CLIPPINGS[0]));
-      // pinned down and to its right, the front page about the crew
+      // pinned over its right edge, the front page about the crew, and a small clipping over its corner
       let after = clipX + 76;
-      if (clipX + 66 + 92 <= cardX - 16) {
-        els.push(this.frontPage(clipX + 66, 44));
-        after = clipX + 66 + 92;
+      if (clipX + PRESS_W <= cardX - 16) {
+        els.push(...this.press(clipX));
+        after = clipX + PRESS_W;
       }
       // and in what's left before the card, the star's portrait, the video wall or a picture
       const third = specials.length ? { w: 120, draw: (x) => specials.shift()(x) }
@@ -762,9 +765,9 @@ export default class Office extends View {
           : D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
       // the WHO ARE THEY? clipping gets the front page pinned down to its right,
       // when nothing on the wall is in the way
-      if (k === 0 && !busy.some(([a, b]) => gap + 122 > a && gap + 30 < b) && gap + 122 < W - 8) {
-        els.push(this.frontPage(gap + 30, 44));
-        busy.push([gap + 30, gap + 122]);
+      if (k === 0 && !busy.some(([a, b]) => gap - 36 + PRESS_W > a && gap + 30 < b) && gap - 36 + PRESS_W < W - 8) {
+        els.push(...this.press(gap - 36));
+        busy.push([gap + 30, gap - 36 + PRESS_W]);
       }
       k++;
       // Past the room's right edge the wall packs tight again.
@@ -897,6 +900,24 @@ export default class Office extends View {
         .child(div().h(1).w(54).bg("#121014"))
         .children(lines(5, 54)))
       .child(div().absolute().left(28).top(-3).size(6).rounded_full().bg("#d01e2c"));
+  }
+
+  // The press round the WHO ARE THEY? clipping at x: the front page pinned over its right edge
+  // (the headline stays clear), and a small clipping over the front page's bottom-right corner.
+  press(x) {
+    return [this.frontPage(x + 56, 40), this.smallClip(x + 112, 86, "NO TRACE")];
+  }
+
+  // A small clipping: a short headline over three lines of print, a red pin.
+  smallClip(x, y, headline) {
+    const lines = (n, w) => Array.from({ length: n }, (_, k) => div().h(2).w(k === n - 1 ? w * 0.55 : w).bg("#8a8378"));
+    return div().absolute().left(x).top(y).w(52).h(32)
+      .child(div().absolute().left(2).top(2).w(50).h(30).bg("#00000055"))
+      .child(div().absolute().left(0).top(0).w(50).h(30).bg("#e9e1cd").p(3).flex().flex_col().gap(2).overflow_hidden()
+        .child(div().text_size(6).font_bold().text_color("#121014").whitespace_nowrap().child(headline))
+        .child(div().h(1).w(44).bg("#121014"))
+        .children(lines(3, 44)))
+      .child(div().absolute().left(22).top(-3).size(5).rounded_full().bg("#d01e2c"));
   }
 
   // A front page about the crew, pinned at a slight angle: PHANTOM THIEVES over a photo of the
