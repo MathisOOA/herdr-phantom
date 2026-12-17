@@ -17,7 +17,8 @@ spec = importlib.util.spec_from_file_location("thief", os.path.join(os.path.dirn
 T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)
 
 WHO = "pops"
-HAIR = ["#6e4214", "#a8701f", "#d9a836", "#f3d572", "#fbeeb0"]  # blond, dark to light
+HAIR = ["#4a3418", "#8a6a2a", "#e6d27e", "#f7ecb0", "#fffbe6"]  # bleached, dark roots to near white
+BROW = "#5a4020"  # his brows keep their dark colour under the bleach
 # Which way the face looks in each animation; in profile, the back of the head stays hair.
 FACING = {"walk": 1, "walk-l": -1, "type": 1, "drink": 1, "drink-l": -1}
 # The face's shading lines that age him: smoothed away inside the face, kept at its edges.
@@ -117,9 +118,9 @@ def smooth(px, o, W, H, base, eye_top, eye_bot, chin):
                 o[x, y] = (*T.hexrgb("#f5a882"), 255)  # the nose: a soft dot, not a red bulb
 
 def restyle(o, W, H, base, eye_top, chin):
-    """A young cut instead of his swept-back puff: the sides trimmed in, a spiky fringe over the
-    forehead down to the brows, and strands that fall instead of sweeping back. The crown keeps
-    its height, so the eyes stay where thief-sprites.py looks for them."""
+    """A street cut instead of his swept-back puff: the sides trimmed in, bleached hair pushed up
+    off the forehead with dark roots and dark brows. The crown keeps its height, so the eyes stay
+    where thief-sprites.py looks for them; punk-pops.py cuts the spikes afterwards."""
     hair_cols = {T.hexrgb(h) for h in HAIR}
     is_hair = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and o[x, y][:3] in hair_cols
     clear = lambda x, y: not (0 <= x < W and 0 <= y < H) or o[x, y][3] < 128
@@ -139,32 +140,32 @@ def restyle(o, W, H, base, eye_top, chin):
         for x in range(W):
             if clear(x, y) and any(is_hair(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 o[x, y] = (0, 0, 0, 255)
-    # 2. the fringe: forehead skin under the hair turns to hair, ending in spikes above the brows
-    skin = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and T.is_skin(o[x, y][:3], base) or \
-        (0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and o[x, y][:3] in {T.hexrgb(c) for c in ("#f5a882", "#f19a73", "#f08e69", "#e0785c", "#d36350", "#f07e5f")})
+    # 2. no fringe: the hair is pushed up off the forehead (the spikes are cut by punk-pops.py,
+    # after thief-sprites.py has placed the mask). The brows stay dark under the bleach.
+    shades = {T.hexrgb(c) for c in ("#f5a882", "#f19a73", "#f08e69", "#e0785c", "#d36350", "#f07e5f")}
+    # pale bleach sits close to skin in colour: hair is never skin
+    skin = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and o[x, y][:3] not in hair_cols \
+        and (T.is_skin(o[x, y][:3], base) or o[x, y][:3] in shades)
     tip = eye_top - 2
-    for x in range(W):
-        col = [y for y in range(tip + 1) if is_hair(x, y)]
-        if not col: continue
-        for y in range(col[0], tip + 1):
-            if not skin(x, y): continue
-            if y < tip or (y == tip and x % 3 != 1):
-                o[x, y] = (*T.hexrgb(HAIR[2]), 255)
+    brows = [(x, y) for y in range(max(0, eye_top - 4), eye_top) for x in range(W)
+             if is_hair(x, y) and (skin(x, y - 1) or skin(x, y - 2)) and (skin(x, y + 1) or skin(x, y + 2))]
+    for x, y in brows: o[x, y] = (*T.hexrgb(BROW), 255)
     # leftovers of the old hairline (purple shading, specks of skin) walled in by hair become hair
     for y in range(chin):
         for x in range(W):
             if o[x, y][3] >= 128 and not is_hair(x, y) and not T.is_outline(o[x, y][:3]) and \
                     sum(is_hair(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 3:
                 o[x, y] = (*T.hexrgb(HAIR[2]), 255)
-    # 3. falling strands: lighter at the crown, a dark strand every few columns, darker at the tips
+    # 3. bleached strands: near white at the crown, pale gold below, dark roots at the forehead
     top = next((y for y in range(H) if any(is_hair(x, y) for x in range(W))), 0)
     for y in range(chin):
         for x in range(W):
             if not is_hair(x, y): continue
             depth = (y - top) / max(1, tip - top)
-            i = 4 if depth < 0.18 else 3 if depth < 0.55 else 2
-            if (x + (y - top) // 5) % 4 == 0 and depth > 0.12: i -= 1
-            if clear(x, y + 1) or outline(x, y + 1) or skin(x, y + 1): i = min(i, 1)
+            i = 4 if depth < 0.3 else 3
+            if (x + (y - top) // 5) % 4 == 0 and depth > 0.12: i -= 1  # a strand, a shade darker
+            if clear(x, y + 1) or outline(x, y + 1): i = min(i, 2)
+            if skin(x, y + 1): i = 1  # the dark roots, along the forehead
             o[x, y] = (*T.hexrgb(HAIR[max(0, i)]), 255)
 
 def main():
