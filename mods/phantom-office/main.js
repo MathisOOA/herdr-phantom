@@ -363,7 +363,7 @@ export default class Office extends View {
     const slot = A.SLOT * P;
     const row = [
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
-      ["bench", A.w("chair-side-sky") + A.w("desk-wood-xl") - 3, 16, 1], ["safe", 26 * S, 12, 3],
+      ["gear", 64 * S, 16, 1], ["safe", 26 * S, 12, 2],
       ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
       ["couch", A.w("couch-lavender"), 4], ["armchair", A.w("armchair"), 6, 2], ["lamp", A.w("floorlamp"), 6, 3],
       ["tree", A.w("cattree"), 8, 3], ["plantR", A.w("monstera"), 0],
@@ -691,7 +691,7 @@ export default class Office extends View {
       A.still("cooler", at.cooler, f),
       A.still("couch-lavender", at.couch, f),
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),
-      ...(at.bench == null ? [] : this.bench(g)),
+      ...(at.gear == null ? [] : this.gear(g)),
       ...(at.safe == null ? [] : this.safe(g, Date.now() < (this.safeOpen ?? 0))),
       ...(at.lamp == null ? [] : [A.still("floorlamp", at.lamp, f)]),
       ...(at.tree == null ? [] : [A.still("cattree", at.tree, f), A.still("t-catbowl", at.tree - 6 * S, f + 5 * S), A.still("t-yarn", at.tree + 30 * S, f + 6 * S)]),
@@ -1062,26 +1062,68 @@ export default class Office extends View {
     return els;
   }
 
-  // The workbench in the corner: the crew's old desk, its screen on a map of the target.
-  bench(g) {
-    const S = g.S, f = g.floorY, x = g.at.bench;
-    const dx = x + A.w("chair-side-sky") - 3 * S;
-    const surf = f - A.surface(0);
-    const mx = dx + A.DESK.monitor * S;
-    const [sx, sy, sw, sh] = A.DESK.screen;
-    return [
-      shade(dx + A.w("desk-wood-xl") / 2, f - S, A.w("desk-wood-xl") + 4 * S, 7 * S),
-      A.still("chair-side-sky", x, f),
-      A.still("desk-wood-xl", dx, f),
-      A.still("monitor-white", mx, surf),
-      div().absolute().left(mx + sx * S).top(surf - sy * S).w(sw * S).h(sh * S).bg("#0f2a3a").overflow_hidden()
-        .child(div().absolute().left(2 * S).top(3 * S).w(9 * S).h(S).bg("#2f8fb0"))
-        .child(div().absolute().left(6 * S).top(3 * S).w(S).h(8 * S).bg("#2f8fb0"))
-        .child(div().absolute().left(13 * S).top(8 * S).w(7 * S).h(S).bg("#2f8fb0"))
-        .child(div().absolute().left(14 * S).top(5 * S).size(2 * S).rounded_full().bg("#ff3b4e").loop("opacity", { from: 0.3, to: 1, period: 900 })),
-      A.still("t-keyboard", dx + 2 * S, surf + S),
-      A.still("t-globe", dx + 4 * S, surf - 6 * S),
+  // The gear corner: a pegboard on the wall with spare masks, a grappling hook, a coil of rope
+  // and a crowbar on it; an open trunk of tools and a duffel bag on the floor.
+  gear(g) {
+    const S = g.S, f = g.floorY, x = g.at.gear;
+    const box = (l, t, w, h, c) => div().absolute().left(l).top(t).w(w).h(h).bg(c);
+    const pw = 58 * S, ph = 40 * S, px = x + 3 * S, py = f - 30 * S - ph;
+    const els = [
+      // the pegboard, its holes, its frame
+      box(px - S, py - S, pw + 2 * S, ph + 2 * S, "#1e110a"),
+      box(px, py, pw, ph, "#5a3a24"),
     ];
+    for (let hy = py + 3 * S; hy < py + ph - 2 * S; hy += 5 * S)
+      for (let hx = px + 3 * S; hx < px + pw - 2 * S; hx += 5 * S) els.push(box(hx, hy, S, S, "#3a2416"));
+    const peg = (hx, hy) => box(hx, hy, S, 3 * S, "#c9ccd4");
+    // spare masks: red, black, white
+    for (const [k, c, e] of [[0, "#d01e2c", "#121014"], [1, "#121014", "#d01e2c"], [2, "#f4f1ea", "#121014"]]) {
+      const mx = px + 4 * S + k * 11 * S, my = py + 5 * S;
+      els.push(peg(mx + 4 * S, my - 2 * S),
+        div().absolute().left(mx).top(my).w(10 * S).h(5 * S).rounded(2 * S).bg(c).border_1().border_color("#0a0709")
+          .child(div().absolute().left(2 * S).top(2 * S).w(2 * S).h(S).bg(e))
+          .child(div().absolute().left(6 * S).top(2 * S).w(2 * S).h(S).bg(e)));
+    }
+    // the grappling hook: a shaft and three prongs
+    const gx = px + 42 * S, gy = py + 4 * S;
+    els.push(peg(gx + S, gy - 2 * S), box(gx + S, gy + S, S, 12 * S, "#9aa0aa"),
+      box(gx - 2 * S, gy + 13 * S, 7 * S, S, "#9aa0aa"), box(gx - 2 * S, gy + 10 * S, S, 3 * S, "#9aa0aa"), box(gx + 4 * S, gy + 10 * S, S, 3 * S, "#9aa0aa"),
+      box(gx + S, gy + 14 * S, S, 2 * S, "#c9ccd4"));
+    // a coil of rope
+    const rx = px + 6 * S, ry = py + 16 * S;
+    els.push(peg(rx + 7 * S, ry - 2 * S));
+    for (let k = 0; k < 3; k++) els.push(div().absolute().left(rx + k * S).top(ry + k * S).w(15 * S - 2 * k * S).h(14 * S - 2 * k * S)
+      .rounded_full().border_2().border_color(k % 2 ? "#a8824a" : "#c9a262"));
+    // the crowbar, red
+    els.push(peg(px + 30 * S, py + 15 * S), box(px + 30 * S, py + 18 * S, S, 16 * S, "#d01e2c"), box(px + 28 * S, py + 33 * S, 3 * S, S, "#d01e2c"),
+      box(px + 31 * S, py + 18 * S, 2 * S, S, "#d01e2c"));
+    // a flashlight
+    els.push(peg(px + 49 * S, py + 20 * S), box(px + 48 * S, py + 23 * S, 3 * S, 9 * S, "#2a2d36"), box(px + 47 * S, py + 31 * S, 5 * S, 3 * S, "#3a3d48"),
+      box(px + 48 * S, py + 33 * S, 3 * S, S, "#fff3c4"));
+    // on the floor: the open trunk, tools poking out, and a duffel bag
+    const tx = x + 2 * S, tw = 32 * S, th = 16 * S;
+    els.push(
+      shade(tx + tw / 2, f - S, tw + 6 * S, 6 * S),
+      box(tx + 2 * S, f - th - 12 * S, tw - 4 * S, 12 * S, "#3a2416"),
+      box(tx + 3 * S, f - th - 11 * S, tw - 6 * S, 10 * S, "#6b2030"),
+      box(tx + 6 * S, f - th - 6 * S, 2 * S, 8 * S, "#9aa0aa"), box(tx + 5 * S, f - th - 7 * S, 4 * S, 2 * S, "#9aa0aa"),
+      box(tx + 14 * S, f - th - 4 * S, 9 * S, 3 * S, "#e0a820"),
+      box(tx + 25 * S, f - th - 5 * S, S, 6 * S, "#d01e2c"),
+      div().absolute().left(tx).top(f - th).w(tw).h(th).rounded(2 * S).bg("#5a3a24").border_1().border_color("#1e110a")
+        .child(box(0, 3 * S, tw, 2 * S, "#3a2416"))
+        .child(box(0, th - 5 * S, tw, 2 * S, "#3a2416"))
+        .child(box(tw / 2 - 2 * S, 4 * S, 4 * S, 4 * S, "#c9a24a")),
+      box(tx - S, f - th, 2 * S, th, "#c9a24a"), box(tx + tw - S, f - th, 2 * S, th, "#c9a24a"),
+    );
+    const dx = x + 36 * S;
+    els.push(
+      shade(dx + 13 * S, f - S, 30 * S, 5 * S),
+      div().absolute().left(dx).top(f - 11 * S).w(26 * S).h(11 * S).rounded(5 * S).bg("#1f1822").border_1().border_color("#0a0709")
+        .child(box(3 * S, 2 * S, 20 * S, S, "#d01e2c"))
+        .child(box(12 * S, 3 * S, S, 7 * S, "#4d3d50")),
+      div().absolute().left(dx + 8 * S).top(f - 15 * S).w(10 * S).h(6 * S).rounded_t(4 * S).border_2().border_color("#2a2030"),
+    );
+    return els;
   }
   // The surveillance wall: four feeds in a steel frame, one per agent with its tab's name,
   // scanlines, a rolling bar and a blinking REC; NO SIGNAL where there is nobody.
