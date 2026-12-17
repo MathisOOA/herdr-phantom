@@ -472,14 +472,14 @@ export default class Office extends View {
     const napping = list.filter((a) => this.at[a.address]?.spot === "couch").length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
     els.push(D.whiteboard(zoneX, 14, [
-      ["#1d4f9a", `ON THE JOB  ${count("working")}`],
-      ["#1f7a3e", `STOLEN      ${count("done")}`],
-      ["#c0141f", `CORNERED    ${count("blocked")}`],
-      ["#6b3fa0", `NEED INTEL  ${count("pending")}`, count("pending") > 0],
-      ["#5a4a5c", `LAYING LOW  ${count("idle") - napping}`],
-      ["#5a2c6b", `ASLEEP      ${napping}`, napping > 0],
-      ["#a0521e", `ROOKIES     ${interns}`, interns > 0],
-      ["#c0141f", "PIZZA!!", Boolean(this.party)],
+      ["#f0b43c", "ON THE JOB", count("working")],
+      ["#7fc28a", "STOLEN", count("done")],
+      ["#ff3b4e", "CORNERED", count("blocked")],
+      ["#c79bff", "NEED INTEL", count("pending"), count("pending") > 0],
+      ["#9a8e96", "LAYING LOW", count("idle") - napping],
+      ["#8fa8ff", "ASLEEP", napping, napping > 0],
+      ["#ff9a5c", "ROOKIES", interns, interns > 0],
+      ["#ff3b4e", "PIZZA!!", undefined, Boolean(this.party)],
     ]));
     // A robot vacuum doing laps along the baseboard.
     const lapA = g.x0, lapB = Math.max(g.x0 + 60, g.zoneX - A.w("t-roomba") - 8);

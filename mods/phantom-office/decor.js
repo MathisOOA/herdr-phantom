@@ -117,17 +117,26 @@ export function clock(x, y, text) {
       .text_size(S >= 3 ? 11 : 8).font_bold().text_color(INK).child(text));
 }
 
-// The heist board: cork, pinned index cards, and red string between the pins.
+// Rows are [colour, label, count, shown]: a black board in a red frame, like the calling card,
+// each row a dark strip with a coloured tab, the label in chalk white and the count in its colour.
 export function whiteboard(x, y, rows) {
-  const shown = rows.filter(([, , show]) => show !== false);
+  const shown = rows.filter(([, , , show]) => show !== false);
+  const row = ([color, label, count], k) => div().h(13).flex().items_center().gap(4).pr(5)
+    .bg(k % 2 ? "#1c161b" : "#231b21")
+    .child(div().w(3).h_full().bg(color))
+    .child(div().flex_1().text_color("#efe8d8").child(label))
+    .when(count !== undefined, (el) => el.child(div().min_w(16).text_color(color).text_right().child(String(count))));
   return div().absolute().left(x).top(y).w(156)
-    .child(div().w(156).p(6).pt(9).bg("#8a5a36").border_3().border_color("#3e2414").rounded(3)
-      .flex().flex_col().gap(1).text_size(10).font_bold()
-      .child(div().text_size(8).text_color("#fff3d6").child("THE HEIST BOARD"))
-      .children(shown.map(([color, text], k) => div().px(4).bg(k % 2 ? "#fff8e8" : "#f3e6c8").text_color(color).child(text))))
-    .child(div().absolute().left(12).top(4).size(6).rounded_full().bg("#e02a3a"))
-    .child(div().absolute().left(138).top(4).size(6).rounded_full().bg("#e02a3a"))
-    .child(div().absolute().left(15).top(6).w(126).h(1).bg("#e02a3a"));
+    .child(div().absolute().left(4).top(4).w(156).h_full().bg("#8e1a28"))
+    .child(div().relative().w(156).p(5).pt(8).bg("#121014").border_2().border_color("#d01e2c").shadow_lg()
+      .flex().flex_col().gap(1).text_size(9).font_bold()
+      .child(div().flex().items_center().gap(4).pb(2)
+        .child(div().size(6).bg("#d01e2c"))
+        .child(div().text_size(8).text_color("#d01e2c").child("THE HEIST BOARD"))
+        .child(div().flex_1().h(1).bg("#d01e2c66")))
+      .children(shown.map(row)))
+    .child(div().absolute().left(74).top(-3).size(7).rounded_full().bg("#d4a72c"))
+    .child(div().absolute().left(76).top(-1).size(2).rounded_full().bg("#fff3c4"));
 }
 
 // The crew's calling card, stuck to the wall with a dagger over a red card behind it: red
