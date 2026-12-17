@@ -35,7 +35,8 @@ const SWEAT_AFTER = 30 * 60 * 1000;
 const MUGS_AFTER = 60 * 60 * 1000;
 const PARTY_FINISHES = 3, PARTY_WINDOW = 5 * 60 * 1000, PARTY_LENGTH = 8 * 60 * 1000;
 const GRAD_BOW = 2500;
-const COUCH_SEATS = 2;
+const COUCH_SEATS = 2; // the cat, curled up on it, takes one
+const SOFA_SEAT = 4; // sprite px: how far up the floor line someone sitting on the couch is
 // Spots where people stand on the floor, and how far apart (sprite px) they keep there; the cat
 // keeps as far from anyone, so it never sits in front of them.
 const STANDING = new Set(["cooler", "pizza", "bar", "board", "cat", "safe", "gear"]);
@@ -50,6 +51,7 @@ const CHAT = ["…", "☕", "next target?", "🎭", "showtime", "clean job", "br
 const PIZZA_CHAT = ["🍕", "nom", "pizza!", "🍕", "best day", "nom nom"];
 const BAR_CHAT = ["🍸", "cheers", "one more?", "☕", "on the house", "🥃", "to the crew"];
 const GEAR_CHAT = ["🔧", "hmm…", "grappling hook…", "we need rope", "🧰", "where's my lockpick?"];
+const PHONE_CHAT = ["📱", "lol", "…", "scrolling", "👀", "brb"];
 const CAT_CHAT = ["here kitty", "♥", "who's a good cat", "pspsps", "♥"];
 const CODE = ["#7fd1b9", "#f2b866", "#9aa8ff", "#e88fb0"];
 const CONFETTI = ["#e05252", "#e0b43d", "#58b368", "#3d8be0", "#9b6bdc", "#e05c8c"];
@@ -429,7 +431,7 @@ export default class Office extends View {
     const roll = Math.random();
     if (this.away.length && roll < 0.3) {
       this.cat = { goal: "sleep", desk: this.away[Math.floor(Math.random() * this.away.length)], since: Date.now() };
-    } else if (roll < 0.45 && !this.napping) {
+    } else if (roll < 0.45 && (this.napping ?? 0) < COUCH_SEATS) {
       // curled up on the end of the couch
       this.cat = { goal: "couch", desk: null, since: Date.now() };
     } else if (roll < 0.6) {
@@ -484,16 +486,20 @@ export default class Office extends View {
     // the cat, a few minutes at each (lib/idle.js); when the pizza's in, all go to the pizza.
     const idle = here.filter((a) => a.status === "idle").sort((a, b) => this.idleSince[a.address] - this.idleSince[b.address]);
     const plan = pizzaHere ? {} : idlePlan(idle.map((a) => ({ address: a.address, since: this.idleSince[a.address] })), now,
-      { couchSeats: COUCH_SEATS, cat: true });
+      { couchSeats: this.cat.goal === "couch" ? COUCH_SEATS - 1 : COUCH_SEATS, cat: true }); // the cat takes a seat
     const free = (a) => !this.gather?.addrs.includes(a.address);
-    const nappers = idle.filter((a) => plan[a.address] === "couch");
+    const nappers = idle.filter((a) => plan[a.address] === "couch" || plan[a.address] === "sofa");
     const barflies = idle.filter((a) => plan[a.address] === "bar" && free(a));
     const player = idle.find((a) => plan[a.address] === "cat" && free(a));
     const chatters = idle.filter((a) => (pizzaHere || plan[a.address] === "cooler") && free(a));
     this.turn = {};
     this.idleNow = [...chatters, ...barflies].map((a) => a.address); // the board draws the awake, never the couch sleepers
     const place = {};
-    nappers.forEach((a, k) => { place[a.address] = { spot: "couch", x: g.couchX + (17 + k * 26) * S, y: g.floorY - 8 * S, face: 1 }; });
+    // On the couch, from its left end (the cat curls up at the right end): a nap, or sitting up awake.
+    nappers.forEach((a, k) => {
+      const nap = plan[a.address] === "couch";
+      place[a.address] = { spot: nap ? "couch" : "sofa", x: g.couchX + (17 + k * 26) * S, y: g.floorY - (nap ? 8 : SOFA_SEAT) * S, face: 1 };
+    });
     const hub = pizzaHere ? { left: g.zoneX - 12 * S, right: g.zoneX + A.w("bar-counter") * BAR_SCALE + 12 * S }
       : { left: g.coolerX - 13 * S, right: g.coolerX + A.w("cooler") + 13 * S };
     chatters.forEach((a, k) => {
@@ -553,7 +559,7 @@ export default class Office extends View {
     this.peopleX = Object.values(place).map((p) => p.x);
     this.away = here.filter((a) => place[a.address].spot !== "desk").map((a) => this.desk[a.address]);
     this.napping = nappers.length;
-    if (this.cat.goal === "couch" && nappers.length) this.wanderCat(true);
+    if (this.cat.goal === "couch" && nappers.length >= COUCH_SEATS) this.wanderCat(true);
     if (this.cat.goal === "sleep" && !this.away.includes(this.cat.desk)) this.wanderCat();
 
     const hour = this.now.getHours();
@@ -1336,10 +1342,10 @@ export default class Office extends View {
     const side = face < 0 ? "-l" : "";
     const chatting = at.spot === "cooler" || at.spot === "pizza" || at.spot === "board" || at.spot === "bar";
     const playing = at.spot === "cat";
-    const atSafe = at.spot === "safe", atGear = at.spot === "gear";
+    const atSafe = at.spot === "safe", atGear = at.spot === "gear", onSofa = at.spot === "sofa";
     // Behind the table there's no chair to type in: they lean over their laptop, bobbing.
     const behind = kind === "behind" && !walking;
-    const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap" : playing ? "cheer"
+    const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap" : onSofa ? `type${side}` : playing ? "cheer"
       : atSafe ? (this.safePhase === "look" ? "cheer" : "help") : atGear ? "help"
       : st === "done" ? "cheer" : st === "blocked" ? "help" : sits(st) ? (behind ? "lean" : `type${side}`) : "help";
     // Typing is a seated pose: up on the chair's seat, feet dangling.
@@ -1365,6 +1371,7 @@ export default class Office extends View {
     else if (at.spot === "cooler") bubble = this.bubble(top, "#5b4a5e").frames(rotate(CHAT, pal % CHAT.length), CHAT_TURN)
       .loop("opacity", this.turn?.[a.address] ? { from: 1, to: 0, period: CHAT_TURN } : { from: 0, to: 1, period: CHAT_TURN });
     else if (napping) bubble = this.bubble(top, "#8b78d6").frames(["z", "zZ", "zZz", "zZ"], 900);
+    else if (onSofa) bubble = this.bubble(top, "#5b4a5e").frames(rotate(PHONE_CHAT, pal % PHONE_CHAT.length), 2600);
     else if (at.spot === "bar") bubble = this.bubble(top, "#7a2a36").frames(rotate(BAR_CHAT, pal % BAR_CHAT.length), 2600 + (pal % 900));
     else if (playing) bubble = this.bubble(top, "#c0507a").frames(rotate(CAT_CHAT, pal % CAT_CHAT.length), 2200);
     else if (atSafe) bubble = this.safePhase === "look" ? this.bubble(top, "#b8860b").frames(["✨", "nice haul!", "💰"], 2000)
@@ -1383,7 +1390,7 @@ export default class Office extends View {
         cx.notify();
       })
       .children([
-        ...(napping ? [] : [shade((A.BOX_W / 2) * S, A.BOX_H * S - S, 22 * S, 5 * S, 0.32)]),
+        ...(napping || onSofa ? [] : [shade((A.BOX_W / 2) * S, A.BOX_H * S - S, 22 * S, 5 * S, 0.32)]),
         body, ...sweat, ...(bubble ? [bubble] : [])]);
   }
 
