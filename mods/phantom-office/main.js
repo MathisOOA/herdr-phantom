@@ -626,7 +626,7 @@ export default class Office extends View {
         ...this.vignette(W, H),
         ...this.spotlights(H, g, here),
         ...this.highFives(g, here, place, now),
-        ...(alarmed.length ? D.alarm(W, H, [...new Set(alarmed.map((a) => g.tableSpot(this.desk[a.address])))]) // a beacon over each
+        ...(alarmed.length ? D.alarm(W, H, [...new Set(alarmed.map((a) => this.overHead(a, g)))]) // a beacon over each
           : cornered.length ? this.beacon(W, H, g, cornered[0]) : []),
         ...this.gatherBubble(),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
@@ -1006,11 +1006,17 @@ export default class Office extends View {
     return els;
   }
 
+  // Where a beacon hangs for agent `a`: right over them (an end seat sits outside the table,
+  // so not over the table spot), or over their seat while they are still on their way.
+  overHead(a, g) {
+    return Math.round(this.at[a.address]?.x ?? g.seatOf(this.desk[a.address] ?? 0).x);
+  }
+
   // While someone is cornered (blocked on a permission): a red beacon on the ceiling over
   // them, its beam sweeping the room. After a while it becomes the full alarm.
   beacon(W, H, g, a) {
     const S = g.S;
-    const x = g.tableSpot(this.desk[a.address] ?? 0);
+    const x = this.overHead(a, g);
     return [
       div().absolute().left(0).top(0).w(W).h(H).bg("#ff2a2a").loop("opacity", { from: 0, to: 0.05, period: 1100, easing: "ease-in-out" }),
       div().absolute().top(-H * 0.2).w(Math.min(260, W / 3)).h(H * 1.4).rounded_full().bg("#ff3a3a").opacity(0.1)
