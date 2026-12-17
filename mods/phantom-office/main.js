@@ -629,13 +629,16 @@ export default class Office extends View {
       }
       if (x + 120 > W - 8) break;
       // The investigation board takes the first spot past the heist board.
-      if (!cork && x > zoneX) { cork = true; els.push(D.corkBoard(x - 2, 12, winH, 7)); }
+      let corkHere = false;
+      if (!cork && x > zoneX) { cork = corkHere = true; els.push(D.corkBoard(x - 2, 12, winH, 7)); }
       else if (k % 2 === 1 && specials.length) els.push(specials.shift()(x));
       else if (k % 5 === 4) {
         const pic = PICTURES[pictures++ % PICTURES.length];
         els.push(D.picture(x + 60 - A.w(pic[0]) / 2, 22, pic));
       } else els.push(pane(x));
       const gap = x + 170;
+      // Next to the investigation board, the surveillance wall.
+      if (corkHere && x + 250 < g.end) { els.push(...this.cctv(g, x + 136, 14, 104, Math.min(78, winH))); k++; x += 260; continue; }
       if (!busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end)
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
           : D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
@@ -1030,25 +1033,25 @@ export default class Office extends View {
         .child(div().absolute().left(14 * S).top(5 * S).size(2 * S).rounded_full().bg("#ff3b4e").loop("opacity", { from: 0.3, to: 1, period: 900 })),
       A.still("t-keyboard", dx + 2 * S, surf + S),
       A.still("t-globe", dx + 4 * S, surf - 6 * S),
-      ...this.cctv(g, dx, A.w("desk-wood-xl"), surf - 26 * S),
     ];
   }
-  // Surveillance screens on a bracket over the workbench: one feed per agent with its tab's name,
+  // The surveillance wall: four feeds in a steel frame, one per agent with its tab's name,
   // scanlines, a rolling bar and a blinking REC; NO SIGNAL where there is nobody.
-  cctv(g, x, w, bottom) {
-    const S = g.S;
-    const rail = g.wallBottom - 9 * g.P;
-    const sill = 18 + Math.max(36, Math.min(96, rail - 44));
-    const avail = bottom - sill - 6;
-    const sh = Math.min(16 * S, (avail - 3 * S) / 2), sw = Math.min(w / 2 - 3 * S, sh * 2.4);
+  cctv(g, x, y, w, h) {
+    const gapPx = 3;
+    const sw = (w - 3 * gapPx) / 2, sh = (h - 3 * gapPx - 8) / 2;
     if (sh < 12) return [];
-    const left = x + w / 2 - sw - S, top = bottom - 2 * sh - 3 * S;
+    const left = x + gapPx, top = y + gapPx + 8;
     const feeds = this.feeds ?? [];
-    const els = [div().absolute().left(left - S).top(top - S).w(2 * sw + 4 * S).h(2 * sh + 4 * S).rounded(S).bg("#1a1216")];
+    const els = [
+      div().absolute().left(x + w / 2 - 1).top(0).w(2).h(y + 2).bg("#15161c"),
+      div().absolute().left(x).top(y).w(w).h(h).rounded(3).bg("#1a1216").border_2().border_color("#3a3d48").shadow_lg()
+        .child(div().absolute().left(4).top(1).text_size(6).font_bold().text_color("#d01e2c").child("● LIVE")),
+    ];
     for (let k = 0; k < 4; k++) {
       const f = feeds[k];
-      const sx = left + (k % 2) * (sw + 2 * S), sy = top + Math.floor(k / 2) * (sh + 2 * S);
-      const scr = div().absolute().left(sx).top(sy).w(sw).h(sh).rounded(S).bg(f ? "#22322c" : "#2a2a2e").overflow_hidden()
+      const sx = left + (k % 2) * (sw + gapPx), sy = top + Math.floor(k / 2) * (sh + gapPx);
+      const scr = div().absolute().left(sx).top(sy).w(sw).h(sh).rounded(2).bg(f ? "#22322c" : "#2a2a2e").overflow_hidden()
         .border_1().border_color("#3a3d48");
       const lines = Array.from({ length: Math.floor(sh / 3) }, (_, i) => div().absolute().left(0).top(i * 3).w_full().h(1).bg("#000000").opacity(0.25));
       const roll = div().absolute().left(0).w_full().h(4).bg("#ffffff").opacity(0.07).loop("top", { from: -4, to: sh, period: 2600 + k * 400, easing: "linear" });
