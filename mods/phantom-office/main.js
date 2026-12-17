@@ -628,7 +628,7 @@ export default class Office extends View {
       ["#7fc28a", "STOLEN", count("done")],
       ["#ff3b4e", "CORNERED", count("blocked")],
       ["#c79bff", "NEED INTEL", count("pending")],
-      ["#8fa8ff", "ASLEEP", count("idle")],
+      ["#9a8e96", "LAYING LOW", count("idle")],
       ["#ff9a5c", "ROOKIES", interns, interns > 0],
       ["#ff3b4e", "PIZZA!!", undefined, Boolean(this.party)],
     ]));

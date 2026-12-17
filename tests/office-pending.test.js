@@ -24,11 +24,11 @@ test("boardKey", () => {
   for (const c of cases) assert.equal(boardKey(...c.before) !== boardKey(...c.after), c.changed, c.name);
 });
 
-test("the heist board always shows the status rows, NEED INTEL and ASLEEP included, even at 0", async () => {
+test("the heist board always shows the status rows, NEED INTEL and LAYING LOW included, even at 0", async () => {
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../mods/phantom-office/main.js", import.meta.url), "utf8");
   const cases = [
-    { label: "ON THE JOB" }, { label: "STOLEN" }, { label: "CORNERED" }, { label: "NEED INTEL" }, { label: "ASLEEP" },
+    { label: "ON THE JOB" }, { label: "STOLEN" }, { label: "CORNERED" }, { label: "NEED INTEL" }, { label: "LAYING LOW" },
   ];
   for (const c of cases) {
     const row = s.split("\n").find((l) => l.includes(`"${c.label}"`) && l.trim().startsWith("["));
@@ -38,12 +38,12 @@ test("the heist board always shows the status rows, NEED INTEL and ASLEEP includ
   }
 });
 
-test("idle agents are all ASLEEP: no LAYING LOW row on the heist board", async () => {
+test("idle agents are all LAYING LOW: no ASLEEP row on the heist board", async () => {
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../mods/phantom-office/main.js", import.meta.url), "utf8");
   const cases = [
-    { name: "no LAYING LOW row", pattern: /"LAYING LOW"/, expected: false },
-    { name: "ASLEEP counts every idle agent", pattern: /"ASLEEP", count\("idle"\)\]/, expected: true },
+    { name: "no ASLEEP row", pattern: /"ASLEEP"/, expected: false },
+    { name: "LAYING LOW counts every idle agent", pattern: /"LAYING LOW", count\("idle"\)\]/, expected: true },
   ];
   for (const c of cases) assert.equal(c.pattern.test(s), c.expected, c.name);
 });
