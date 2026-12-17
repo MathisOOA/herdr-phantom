@@ -532,8 +532,8 @@ export default class Office extends View {
       ...(remotes.length ? [(x) => D.videoWall(x + 4, 12, winH + 4, remotes)] : []),
     ];
     const clockX = zoneX - A.w("clock-cat") - 16;
-    const board = this.boardInfo;
-    const busy = [[g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, board ? board.rect.x + board.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
+    const plate = this.boardInfo;
+    const busy = [[g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
     let pictures = 0, windows = 0;
@@ -584,7 +584,7 @@ export default class Office extends View {
       ["#ff9a5c", "ROOKIES", interns, interns > 0],
       ["#ff3b4e", "PIZZA!!", undefined, Boolean(this.party)],
     ]));
-    if (board) els.push(boardPlate(board.rect, board.tones, board.total, board.titles, this.boardHover, (h, cx) => { this.boardHover = h; cx.notify(); }));
+    if (plate) els.push(boardPlate(plate.rect, plate.tones, plate.total, plate.titles, this.boardHover, (h, cx) => { this.boardHover = h; cx.notify(); }));
     // A robot vacuum doing laps along the baseboard.
     const lapA = g.x0, lapB = Math.max(g.x0 + 60, g.zoneX - A.w("t-roomba") - 8);
     els.push(A.still("t-roomba", lapA, wallBottom + 8 * S).loop("left", { from: lapA, to: lapB, period: Math.max(20000, (lapB - lapA) * 90), easing: "linear" }));
