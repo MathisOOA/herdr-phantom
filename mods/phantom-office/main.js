@@ -661,6 +661,7 @@ export default class Office extends View {
       A.still("rug", g.coolerX + A.w("cooler") / 2 - A.w("rug") / 2, f + 10 * S),
       A.still("counter", at.counter, f),
       ...this.steam(at.counter + A.w("counter") * 0.2, f - A.h("counter") * 0.7, S, 7),
+      ...this.bar(g),
       ...(pizzaHere ? [A.still("pizza-open", at.counter + 15 * S, f - 26 * S)] : []),
       A.still("cooler", at.cooler, f),
       A.still("couch-lavender", at.couch, f),
@@ -836,6 +837,48 @@ export default class Office extends View {
         div().absolute().left(dx + dw - 4 * S).top(cy0 - 4 * S).w(2 * S).h(8 * S).rounded(S).bg("#c9ccd4").border_1().border_color("#15161c"),
       );
     }
+    return els;
+  }
+
+  // The bar over the kitchen counter: a dark shelf of bottles catching the light, and a record
+  // player at its end, notes drifting up while it plays.
+  bar(g) {
+    const S = g.S, f = g.floorY;
+    const x = g.at.counter, w = A.w("counter");
+    const shelfY = f - A.h("counter") * 0.7 - 6 * S;
+    const els = [
+      div().absolute().left(x + 2 * S).top(shelfY).w(w - 4 * S).h(2 * S).bg("#3e2416"),
+      div().absolute().left(x + 2 * S).top(shelfY + 2 * S).w(w - 4 * S).h(S).bg("#1e110a"),
+      div().absolute().left(x + 6 * S).top(shelfY + 3 * S).w(2 * S).h(2 * S).bg("#2a170d"),
+      div().absolute().left(x + w - 8 * S).top(shelfY + 3 * S).w(2 * S).h(2 * S).bg("#2a170d"),
+    ];
+    const bottles = [["#2f6b3a", 9, 3], ["#8e1a28", 11, 4], ["#c9a24a", 8, 3], ["#3a2a5a", 10, 3], ["#d8e6f5", 7, 3], ["#6b3a1a", 9, 4]];
+    let bx = x + 6 * S;
+    const room = w * 0.62;
+    for (const [color, h, bw] of bottles) {
+      if (bx + bw * S > x + room) break;
+      const top = shelfY - h * S;
+      els.push(
+        div().absolute().left(bx + (bw * S) / 2 - S / 2).top(top - 2 * S).w(S).h(3 * S).bg(color),
+        div().absolute().left(bx).top(top).w(bw * S).h(h * S).rounded_t(S).bg(color).border_1().border_color("#0a0709")
+          .child(div().absolute().left(S / 2).top(S).w(S / 2).h(h * S - 3 * S).bg("#ffffff").opacity(0.35))
+          .child(div().absolute().left(0).top(h * S * 0.45).w_full().h(2 * S).bg("#f4f1ea").opacity(0.8)),
+      );
+      bx += (bw + 2) * S;
+    }
+    // the record player
+    const rx = x + w - 22 * S, ry = shelfY - 5 * S;
+    els.push(
+      div().absolute().left(rx).top(ry).w(18 * S).h(5 * S).rounded(S).bg("#5a3a24").border_1().border_color("#1e110a"),
+      div().absolute().left(rx + 2 * S).top(ry - S).w(11 * S).h(2 * S).rounded_full().bg("#141018"),
+      div().absolute().left(rx + 6 * S).top(ry - S).w(3 * S).h(2 * S).rounded_full().bg("#d01e2c"),
+      div().absolute().left(rx + 14 * S).top(ry - 3 * S).w(S).h(3 * S).bg("#c9ccd4"),
+      div().absolute().left(rx + 11 * S).top(ry - 3 * S).w(4 * S).h(S).bg("#c9ccd4"),
+    );
+    for (const [k, note] of ["♪", "♫", "♪"].entries())
+      els.push(div().absolute().left(rx + (3 + k * 5) * S).text_size(9).font_bold().text_color(k === 1 ? "#ff8a9a" : "#f4f1ea")
+        .child(note).loop("top", { from: ry - 6 * S, to: ry - 18 * S, period: 2600 + k * 700, easing: "ease-out" })
+        .loop("opacity", { from: 0.9, to: 0, period: 2600 + k * 700, easing: "ease-out" }));
     return els;
   }
 
