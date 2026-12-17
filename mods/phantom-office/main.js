@@ -511,6 +511,7 @@ export default class Office extends View {
       }).flat(),
     ];
 
+    this.feeds = list.slice(0, 4).map((a) => ({ name: (tabs[a.tab]?.name || a.tab_name || a.space_name || "?").toUpperCase(), status: a.status }));
     const hovered = here.find((a) => a.address === this.hovered);
     this.started = true;
 
@@ -630,7 +631,7 @@ export default class Office extends View {
       ["#f0b43c", "ON THE JOB", count("working")],
       ["#7fc28a", "STOLEN", count("done")],
       ["#ff3b4e", "CORNERED", count("blocked")],
-      ["#c79bff", "NEED INTEL", count("pending"), count("pending") > 0],
+      ["#c79bff", "NEED INTEL", count("pending")],
       ["#9a8e96", "LAYING LOW", count("idle") - napping],
       ["#8fa8ff", "ASLEEP", napping, napping > 0],
       ["#ff9a5c", "ROOKIES", interns, interns > 0],
@@ -990,8 +991,40 @@ export default class Office extends View {
         .child(div().absolute().left(14 * S).top(5 * S).size(2 * S).rounded_full().bg("#ff3b4e").loop("opacity", { from: 0.3, to: 1, period: 900 })),
       A.still("t-keyboard", dx + 2 * S, surf + S),
       A.still("t-globe", dx + 4 * S, surf - 6 * S),
+      ...this.cctv(g, dx, A.w("desk-wood-xl"), surf - 26 * S),
     ];
   }
+  // Surveillance screens on a bracket over the workbench: one feed per agent with its tab's name,
+  // scanlines, a rolling bar and a blinking REC; NO SIGNAL where there is nobody.
+  cctv(g, x, w, bottom) {
+    const S = g.S;
+    const rail = g.wallBottom - 9 * g.P;
+    const sill = 18 + Math.max(36, Math.min(96, rail - 44));
+    const avail = bottom - sill - 6;
+    const sh = Math.min(16 * S, (avail - 3 * S) / 2), sw = Math.min(w / 2 - 3 * S, sh * 2.4);
+    if (sh < 12) return [];
+    const left = x + w / 2 - sw - S, top = bottom - 2 * sh - 3 * S;
+    const feeds = this.feeds ?? [];
+    const els = [div().absolute().left(left - S).top(top - S).w(2 * sw + 4 * S).h(2 * sh + 4 * S).rounded(S).bg("#1a1216")];
+    for (let k = 0; k < 4; k++) {
+      const f = feeds[k];
+      const sx = left + (k % 2) * (sw + 2 * S), sy = top + Math.floor(k / 2) * (sh + 2 * S);
+      const scr = div().absolute().left(sx).top(sy).w(sw).h(sh).rounded(S).bg(f ? "#22322c" : "#2a2a2e").overflow_hidden()
+        .border_1().border_color("#3a3d48");
+      const lines = Array.from({ length: Math.floor(sh / 3) }, (_, i) => div().absolute().left(0).top(i * 3).w_full().h(1).bg("#000000").opacity(0.25));
+      const roll = div().absolute().left(0).w_full().h(4).bg("#ffffff").opacity(0.07).loop("top", { from: -4, to: sh, period: 2600 + k * 400, easing: "linear" });
+      els.push(f
+        ? scr.children(lines).child(roll)
+          .child(div().absolute().right(2).top(2).size(3).rounded_full().bg("#ff3b4e").loop("opacity", { from: 0.2, to: 1, period: 1000 }))
+          .child(div().absolute().left(3).right(6).top(0).bottom(0).flex().items_center().text_size(6).font_bold().whitespace_nowrap().overflow_hidden()
+            .text_color({ blocked: "#ff8a8a", done: "#9af0b0", working: "#cfe8d0" }[f.status] ?? "#9aa89c")
+            .child(/^\d+$/.test(f.name) ? `CAM ${f.name}` : f.name.slice(0, 10)))
+        : scr.children(lines).child(div().size_full().flex().items_center().justify_center().text_size(6).font_bold().text_color("#7a7a80").child("NO SIGNAL")
+          .loop("opacity", { from: 0.4, to: 0.8, period: 300 + k * 90 })));
+    }
+    return els;
+  }
+
   screen(st, screensaver, mx, surf) {
     const S = A.S;
     const [sx, sy, sw, sh] = A.DESK.screen;
