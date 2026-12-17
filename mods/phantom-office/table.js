@@ -12,6 +12,9 @@ export const TABLE = {
   rise: 22, // the row behind stands this much further up the floor, further back in the room
 };
 
+// Two ends and three chairs behind, however few are in.
+export const MIN_SEATS = 5;
+
 export function tableLength(seats) {
   const behind = Math.max(0, seats - 2);
   return Math.max(TABLE.minLen, behind * TABLE.step + 2 * TABLE.pad);

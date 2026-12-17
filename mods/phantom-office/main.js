@@ -25,7 +25,7 @@ const MUGS_AFTER = 60 * 60 * 1000;
 const PARTY_FINISHES = 3, PARTY_WINDOW = 5 * 60 * 1000, PARTY_LENGTH = 8 * 60 * 1000;
 const GRAD_BOW = 2500;
 const COUCH_SEATS = 2;
-const MIN_DESKS = 4;
+const MIN_DESKS = T.MIN_SEATS;
 const DAY = 86400000;
 const CHAT = ["…", "☕", "next target?", "🎭", "showtime", "clean job", "brb", "stay low", "🗝️", "curry?", "no trace", "hmm"];
 const PIZZA_CHAT = ["🍕", "nom", "pizza!", "🍕", "best day", "nom nom"];
@@ -353,6 +353,7 @@ export default class Office extends View {
     // The table, back to front: the row behind it, the end chairs and whoever is in them,
     // the table itself (hiding the back row's legs), then what's on it.
     const tableScene = [
+      ...Array.from({ length: deskCount }, (_, i) => g.seatOf(i)).filter((s) => s.kind === "behind").map((s, k) => this.chairBack(s, g, k)),
       ...people.filter((p) => p.seated && p.kind === "behind").map((p) => p.el),
       ...ends.map((s) => A.still(`${chairOf(s.i)}${s.face < 0 ? "-l" : ""}`, s.chairX, g.floorY)),
       ...people.filter((p) => p.seated && p.kind !== "behind").map((p) => p.el),
@@ -517,6 +518,20 @@ export default class Office extends View {
   }
 
   // The chair at a desk.
+  // A chair behind the table, seen from the front: its padded back shows over the table top,
+  // and round whoever sits in it.
+  chairBack(s, g, k) {
+    const S = g.S;
+    const [main, dark, light] = k % 2 ? ["#2a2030", "#151018", "#4a3d52"] : ["#7d1724", "#4e0f19", "#b02434"];
+    const w = 32 * S, h = 30 * S;
+    const left = s.x - w / 2, top = g.floorY - 58 * S;
+    return div().absolute().left(left).top(top).w(w).h(h).rounded_t(8 * S).bg(dark).p(S)
+      .child(div().size_full().rounded_t(7 * S).bg(main)
+        .child(div().absolute().left(3 * S).top(2 * S).w(w - 8 * S).h(S).rounded(S).bg(light))
+        .children([[8, 8], [16, 8], [24, 8], [12, 15], [20, 15]].map(([bx, by]) =>
+          div().absolute().left(bx * S - S / 2).top(by * S).size(S).rounded_full().bg(dark))));
+  }
+
   // The heist table: a heavy wooden table with a red runner, the plans and a candle on it.
   heistTable(g, when) {
     const S = g.S, f = g.floorY;

@@ -38,3 +38,10 @@ test("the table top is as high as the old desks, so the typing pose still fits",
   const fixture = { deskSurface: 30 };
   assert.equal(TABLE.top, fixture.deskSurface);
 });
+
+import { MIN_SEATS } from "../mods/phantom-office/table.js";
+test("the table always has three chairs behind it, plus the two ends", () => {
+  const fixture = { ends: 2, behind: 3 };
+  assert.equal(MIN_SEATS, fixture.ends + fixture.behind);
+  assert.equal(seatAt(MIN_SEATS - 1, MIN_SEATS).kind, "behind");
+});
