@@ -476,9 +476,10 @@ export default class Office extends View {
     const branches = {};
     for (const p of panes()) branches[p.pane] = p.branch;
 
-    // The pizza: the courier walks in, leaves it on the counter, and walks out.
+    // The pizza: the courier walks in, leaves it on the coffee table, and walks out.
     const party = this.party;
-    const counter = { x: g.zoneX - 10 * S, y: g.floorY };
+    const table = this.coffeeSpot(g);
+    const counter = { x: table.x - 12 * S, y: g.floorY };
     const courierTrip = party ? Math.max(400, Math.hypot(counter.x - g.door.x, counter.y - g.door.y) / WALK_SPEED) : 0;
     const pizzaHere = party && now >= party.start + courierTrip;
 
@@ -500,7 +501,7 @@ export default class Office extends View {
       const nap = plan[a.address] === "couch";
       place[a.address] = { spot: nap ? "couch" : "sofa", x: g.couchX + (17 + k * 26) * S, y: g.floorY - (nap ? 8 : SOFA_SEAT) * S, face: 1 };
     });
-    const hub = pizzaHere ? { left: g.zoneX - 12 * S, right: g.zoneX + A.w("bar-counter") * BAR_SCALE + 12 * S }
+    const hub = pizzaHere ? { left: table.x - 12 * S, right: table.x + A.w("coffee-table") + 12 * S }
       : { left: g.coolerX - 13 * S, right: g.coolerX + A.w("cooler") + 13 * S };
     chatters.forEach((a, k) => {
       const left = k % 2 === 0;
@@ -617,6 +618,7 @@ export default class Office extends View {
         ...this.leavers(g, now),
         ...(party ? [this.courier(party, counter, courierTrip, g, now, cx)] : []),
         this.kitty(g, cx),
+        ...this.coffeeTable(g, pizzaHere),
         ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
         ...this.vignette(W, H),
         ...this.spotlights(H, g, here),
@@ -783,6 +785,22 @@ export default class Office extends View {
   }
 
   // The kitchen and the couch corner, the plants, and whatever the season brought.
+  // The coffee table, on the rug in front of the couch: where the pizza goes, and the crew
+  // gathers round it. Drawn in front of whoever's on the couch.
+  coffeeSpot(g) {
+    const S = g.S;
+    return { x: Math.round(g.couchX + A.w("couch-lavender") / 2 - A.w("coffee-table") / 2), y: g.floorY + 12 * S };
+  }
+
+  coffeeTable(g, pizzaHere) {
+    const S = g.S, { x, y } = this.coffeeSpot(g), w = A.w("coffee-table");
+    return [
+      shade(x + w / 2, y - S, w + 4 * S, 6 * S, 0.35),
+      A.still(pizzaHere ? "coffee-table" : "coffee-table-set", x, y),
+      ...(pizzaHere ? [A.still("pizza-open", x + w / 2 - A.w("pizza-open") * 0.8 / 2, y - 11 * S, S * 0.8)] : []),
+    ];
+  }
+
   lounge(g, pizzaHere, when) {
     const { S, at } = g;
     const f = g.floorY;
@@ -797,7 +815,6 @@ export default class Office extends View {
       A.still("bar-counter", at.counter, f, S * BAR_SCALE),
       ...this.steam(at.counter + 9 * S * BAR_SCALE, f - 36 * S * BAR_SCALE, S, 7),
       ...this.bar(g),
-      ...(pizzaHere ? [A.still("pizza-open", at.counter + 18 * S * BAR_SCALE, f - 24 * S * BAR_SCALE)] : []),
       A.still("cooler", at.cooler, f),
       A.still("couch-lavender", at.couch, f),
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),

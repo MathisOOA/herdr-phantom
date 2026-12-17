@@ -15,6 +15,8 @@ SIZE["emblem-mask"] = [34, 17];
 SIZE["gear-locker"] = [50, 54];
 // The hideout bar (made by tools/hideout-bar.py).
 SIZE["bar-counter"] = [60, 66];
+SIZE["coffee-table"] = [52, 16];
+SIZE["coffee-table-set"] = [52, 24];
 // The crew's laptops (made by tools/laptops.py).
 for (const k of [0, 1, 2]) SIZE[`laptop-back-${k}`] = [22, 15];
 SIZE["laptop-side"] = [20, 16];

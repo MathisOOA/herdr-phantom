@@ -86,3 +86,8 @@ test("the loot and the safe's inside exist", () => {
   const fixture = { names: ["loot-gold", "loot-coins", "loot-gem", "loot-bag", "safe-inside"] };
   for (const name of fixture.names) assert.ok(existsSync(asset(name, "png")), `missing ${name}.png`);
 });
+
+test("the lounge's coffee table exists, bare and with its things on it", () => {
+  const fixture = { names: ["coffee-table", "coffee-table-set"] };
+  for (const name of fixture.names) assert.ok(existsSync(asset(name, "png")), `missing ${name}.png`);
+});
