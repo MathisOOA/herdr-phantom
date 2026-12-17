@@ -24,6 +24,7 @@ RAMPS = {  # coat, dark to light
     "nightforest": ["#040a07", "#0b1a13", "#142c22", "#1f4233"],  # Ribbit's: a green so dark it reads black
     "scarlet": ["#3d0610", "#8f0f1f", "#d01e2c", "#f2484f"],  # a fitted catsuit, brighter than the coats
     "biker": ["#07070b", "#15141c", "#272635", "#46475c"],  # black riding leathers with a cold sheen
+    "oxblood": ["#09070a", "#17111a", "#2a1f2b", "#47333f"],  # Kuma's riding leathers: black with a red warmth
 }
 MASKS = {"steel": "#9aa3b2", "white": "#f3efe6", "red": "#d01e2c", "gold": "#e6b52e", "black": "#3b3242", "silver": "#b9c0cc"}
 # (black is a charcoal, not the outline's near-black, so the eyes' outlines and shut lids read on it)
@@ -37,11 +38,13 @@ CATS = {"jazz"}
 HAIR_KEPT = {"jazz": {(0x2e, 0x1f, 0x2a), (0x46, 0x29, 0x29), (0x53, 0x33, 0x2e), (0x64, 0x41, 0x39)}}
 # The rider: a black leather riding jacket with a silver zip and studded shoulders, studded
 # gloves, a steel visor for a mask, and no white collar.
-RIDERS = {"biscuit"}
+RIDERS = {"biscuit", "kuma"}
+# Riders whose bear hood stays up, in leather with silver studs (studded_hood).
+STUDDED_HOODS = {"kuma"}
 SILVER, SILVER_DARK, STEEL_SHINE = (214, 220, 230, 255), (120, 128, 142, 255), (236, 242, 250, 255)
 THIEVES = {  # who: (coat, mask)
     "berry": ("crimson", "black"), "biscuit": ("biker", "steel"), "jazz": ("scarlet", "red"),
-    "kuma": ("crimson", "gold"), "mochi": ("navy", "red"), "plum": ("plum", "gold"),
+    "kuma": ("oxblood", "silver"), "mochi": ("navy", "red"), "plum": ("plum", "gold"),
     "pops": ("leather", "red"), "ribbit": ("nightforest", "red"),
 }
 
@@ -297,7 +300,7 @@ def dress(small, who, cuts, coat_colors, anim="", placed=None):
     top_of_head, eyes, face, shut = placed or place(small, who, anim)
     chin = top_of_head + CHIN[who]
     cat = who in CATS
-    keep_red = coat not in ("crimson", "scarlet")
+    keep_red = coat not in ("crimson", "scarlet", "oxblood")
     rider = who in RIDERS
     gloves = BLACK_GLOVE if cat or rider else GLOVE
     glove_cells = set()
@@ -343,6 +346,8 @@ def dress(small, who, cuts, coat_colors, anim="", placed=None):
                 if o[x, mid_eye][:3] == m: o[x, mid_eye] = (20, 24, 34, 255)
     if rider and face:
         rider_trim(o, px, W, H, chin, (face[0] + face[2]) // 2, glove_cells, base)
+    if who in STUDDED_HOODS and face:
+        studded_hood(o, px, W, chin, face, ramp, cuts, base)
     if cat:
         cat_ears(o, W, H, head_top(small), m)
         cat_tail(o, W, H, chin, back_left=anim in ("type", "walk", "drink"))
@@ -389,6 +394,21 @@ def cat_tail(o, W, H, chin, back_left):
         for nx, ny in ((x + 1, y), (x - 1, y), (x, y - 1), (x, y + 1)):
             if 0 <= nx < W and 0 <= ny < H and (nx, ny) not in drawn and o[nx, ny][3] < 128:
                 o[nx, ny] = OUTLINE
+
+def studded_hood(o, px, W, chin, face, ramp, cuts, base):
+    """The bear hood in riding leather: its warm reds and oranges, around the face and above the
+    chin, take the coat's ramp, and the brightest of them (the glints on the ears and the crown) turn
+    into silver studs."""
+    x0, y0, x1, y1, _ = face
+    for y in range(chin + 1):
+        for x in range(W):
+            c = px[x, y]
+            if c[3] < 128 or (x0 <= x <= x1 and y0 <= y <= y1): continue
+            rgb = c[:3]
+            if is_outline(rgb) or is_skin(rgb, base): continue
+            h, s, v = hsv(rgb)
+            if not (h < 0.12 or h > 0.93) or s < 0.4: continue
+            o[x, y] = SILVER if lum(rgb) > 160 and s > 0.6 else (*ramp[ramp_index(lum(rgb), cuts)], 255)
 
 def rider_trim(o, px, W, H, chin, mid, glove_cells, base):
     """The riding jacket: a silver zip down the middle, a belt with a buckle, a silver spike
