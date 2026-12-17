@@ -54,10 +54,11 @@ THIEVES = {  # who: (coat, mask)
 }
 
 # The mask's rows, counted from the top of the head (sprite px), read off each still.
-EYES = {"berry": (19, 23), "biscuit": (18, 21), "jazz": (17, 20), "kuma": (17, 21), "mochi": (16, 21),
+EYES = {"berry": (19, 23), "biscuit": (18, 21), "jazz": (17, 20), "kuma": (13, 17), "mochi": (16, 21),
         "plum": (16, 19), "pops": (18, 21), "ribbit": (17, 20)}
+# (Kuma's are counted from the top of her bob, 4 px below where her bear hood's top was.)
 # Where the chin is, from the top of the head: gloves start below it.
-CHIN = {"berry": 28, "biscuit": 26, "jazz": 26, "kuma": 25, "mochi": 24, "plum": 24, "pops": 27, "ribbit": 24}
+CHIN = {"berry": 28, "biscuit": 26, "jazz": 26, "kuma": 21, "mochi": 24, "plum": 24, "pops": 27, "ribbit": 24}
 # Animations whose face sits lower (or higher) than the still's, in sprite px.
 NUDGE = {("pops", "cheer"): 1}
 # Animations whose brows sit close to the eyes (the head tips back to drink): there the lowest dark
