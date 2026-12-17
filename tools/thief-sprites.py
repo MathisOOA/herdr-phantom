@@ -36,7 +36,7 @@ EYES = {"berry": (19, 23), "biscuit": (18, 21), "jazz": (17, 20), "kuma": (17, 2
 # Where the chin is, from the top of the head: gloves start below it.
 CHIN = {"berry": 28, "biscuit": 26, "jazz": 26, "kuma": 25, "mochi": 24, "plum": 24, "pops": 27, "ribbit": 24}
 # Animations whose face sits lower (or higher) than the still's, in sprite px.
-NUDGE = {}
+NUDGE = {("pops", "cheer"): 1}
 HOODS = {"kuma", "mochi", "ribbit"}  # their hood is part of the outfit, so it changes colour too
 
 hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
@@ -63,9 +63,10 @@ def frames(path):
         out.append((small, im.info.get("duration", 100)))
     return out
 
-def face_of(px, W, H, base):
-    """The biggest skin blob in the top 60% of the sprite: (x0, y0, x1, y1, cells)."""
-    seen, best = set(), None
+def face_of(px, W, H, base, row=None):
+    """The biggest skin blob in the top 60% of the sprite: (x0, y0, x1, y1, cells).
+    With `row`, the biggest that reaches that row (the eyes), if any does."""
+    seen, best, best_at_row = set(), None, None
     for y in range(int(H * 0.6)):
         for x in range(W):
             if (x, y) in seen: continue
@@ -81,6 +82,10 @@ def face_of(px, W, H, base):
                         if d[3] >= 128 and is_skin(d[:3], base):
                             seen.add((na, nb)); stack.append((na, nb))
             if not best or len(blob) > len(best): best = blob
+            ys = [p[1] for p in blob]
+            if row is not None and min(ys) <= row <= max(ys) and (not best_at_row or len(blob) > len(best_at_row)):
+                best_at_row = blob
+    best = best_at_row or best
     if not best: return None
     xs = [p[0] for p in best]; ys = [p[1] for p in best]
     return min(xs), min(ys), max(xs), max(ys), set(best)
@@ -133,7 +138,6 @@ def dress(small, who, cuts, coat_colors, anim=""):
     ramp = [hexrgb(h) for h in RAMPS[coat]]; m = hexrgb(MASKS[mask])
     W, H = small.size
     px = small.load()
-    face = face_of(px, W, H, base)
     # the top of the head: the middle columns only, so raised arms don't count
     # EYES and CHIN count from the very top of the still; shift by how much lower its middle is.
     top_of_head = head_top(small) - SHIFT[who] + NUDGE.get((who, anim.removesuffix("-l")), 0)
@@ -143,6 +147,7 @@ def dress(small, who, cuts, coat_colors, anim=""):
     want = top_of_head + EYES[who][0]
     lash = lash_row(px, base, W, H, want)
     eyes = (lash, lash + EYES[who][1] - EYES[who][0])
+    face = face_of(px, W, H, base, lash)
     keep_red = coat != "crimson"
     hood = who in HOODS
     out = small.copy(); o = out.load()
