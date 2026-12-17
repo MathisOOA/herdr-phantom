@@ -62,7 +62,7 @@ const PICTURES = [["pic-boat", "THE GETAWAY"], ["pic-cat"], ["pic-rocket", "NO T
 const WALL_FURNITURE = ["bookshelf", "fishtank", "claw", "vending", "fridge", "arcade", "lemontree", "printer", "snackcart", "coatrack", "armchair", "globe", "bonsai", "teatable", "catbox", "palm"];
 const HANGING = ["hang-ivy", "hang-pink"];
 // How wide the press round WHO ARE THEY? is: the clipping, the front page and the small one.
-const PRESS_W = 164;
+const PRESS_W = 160;
 
 // Headlines on the newspaper clippings pinned between things on the wall.
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
@@ -707,13 +707,12 @@ export default class Office extends View {
       els.push(pane(spread(doorEnd, gearX, [120]).xs[0]));
       const clipX = Math.round(gearX + gearW / 2 - 38);
       this.clipsAt.push(clipX + 36);
-      els.push(this.clipping(clipX, 30, CLIPPINGS[0]));
-      // pinned over its right edge, the front page about the crew, and a small clipping over its corner
+      // the press about the crew, if it fits before the card; else the clipping alone
       let after = clipX + 76;
       if (clipX + PRESS_W <= cardX - 16) {
         els.push(...this.press(clipX));
         after = clipX + PRESS_W;
-      }
+      } else els.push(this.clipping(clipX, 30, CLIPPINGS[0]));
       // and in what's left before the card, the star's portrait, the video wall or a picture
       const third = specials.length ? { w: 120, draw: (x) => specials.shift()(x) }
         : { w: A.w(PICTURES[0][0]), draw: (x) => D.picture(x, 22, PICTURES[pictures++]) };
@@ -759,15 +758,13 @@ export default class Office extends View {
       } else els.push(pane(x));
       const gap = x + 170;
       // Next to the investigation board, the surveillance wall.
-      if (!busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end)
-        if (k % 2 === 0) this.clipsAt.push(gap);
+      // the first one is the whole press about the crew, when nothing on the wall is in its way
+      const pressHere = k === 0 && !busy.some(([a, b]) => gap - 36 + PRESS_W > a && gap + 30 < b) && gap - 36 + PRESS_W < W - 8;
+      if (pressHere) { this.clipsAt.push(gap); els.push(...this.press(gap - 36)); busy.push([gap + 30, gap - 36 + PRESS_W]); }
+      else {
+        if (k % 2 === 0 && !busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end) this.clipsAt.push(gap);
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
           : D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
-      // the WHO ARE THEY? clipping gets the front page pinned down to its right,
-      // when nothing on the wall is in the way
-      if (k === 0 && !busy.some(([a, b]) => gap - 36 + PRESS_W > a && gap + 30 < b) && gap - 36 + PRESS_W < W - 8) {
-        els.push(...this.press(gap - 36));
-        busy.push([gap + 30, gap - 36 + PRESS_W]);
       }
       k++;
       // Past the room's right edge the wall packs tight again.
@@ -902,21 +899,23 @@ export default class Office extends View {
       .child(div().absolute().left(28).top(-3).size(6).rounded_full().bg("#d01e2c"));
   }
 
-  // The press round the WHO ARE THEY? clipping at x: the front page pinned over its right edge
-  // (the headline stays clear), and a small clipping over the front page's bottom-right corner.
+  // The press about the crew, from x (over the gear locker), pinned up like a collage: the front
+  // page high over the locker, WHO ARE THEY? lower on its right, over its edge but under its
+  // headline, and the small NO TRACE pinned across both at the bottom, under the photo.
+  // Nothing hangs low enough to touch the locker.
   press(x) {
-    return [this.frontPage(x + 56, 40), this.smallClip(x + 112, 86, "NO TRACE")];
+    return [this.frontPage(x + 6, 16), this.clipping(x + 86, 46, CLIPPINGS[0]), this.smallClip(x + 52, 68, "NO TRACE")];
   }
 
   // A small clipping: a short headline over three lines of print, a red pin.
   smallClip(x, y, headline) {
     const lines = (n, w) => Array.from({ length: n }, (_, k) => div().h(2).w(k === n - 1 ? w * 0.55 : w).bg("#8a8378"));
-    return div().absolute().left(x).top(y).w(52).h(32)
-      .child(div().absolute().left(2).top(2).w(50).h(30).bg("#00000055"))
-      .child(div().absolute().left(0).top(0).w(50).h(30).bg("#e9e1cd").p(3).flex().flex_col().gap(2).overflow_hidden()
+    return div().absolute().left(x).top(y).w(52).h(26)
+      .child(div().absolute().left(2).top(2).w(50).h(24).bg("#00000055"))
+      .child(div().absolute().left(0).top(0).w(50).h(24).bg("#e9e1cd").p(3).flex().flex_col().gap(2).overflow_hidden()
         .child(div().text_size(6).font_bold().text_color("#121014").whitespace_nowrap().child(headline))
         .child(div().h(1).w(44).bg("#121014"))
-        .children(lines(3, 44)))
+        .children(lines(2, 44)))
       .child(div().absolute().left(22).top(-3).size(5).rounded_full().bg("#d01e2c"));
   }
 
