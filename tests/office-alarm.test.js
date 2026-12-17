@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alarmedOf, ALARM_AFTER } from "../mods/phantom-office/lib/alarm.js";
+import { alarmedOf, cardSignal, ALARM_AFTER } from "../mods/phantom-office/lib/alarm.js";
 
 const now = 10 * ALARM_AFTER;
 
@@ -18,4 +18,14 @@ test("who sets the alarm off", () => {
     const got = alarmedOf(c.agents, new Set(c.asking), c.since, now).map((a) => a.address);
     assert.deepEqual(got, c.expected, c.name);
   }
+});
+
+test("what the calling card flashes", () => {
+  const cases = [
+    { name: "a question: ?", agents: [{ address: "t1", status: "pending" }], expected: "?" },
+    { name: "cornered on a permission: !", agents: [{ address: "t2", status: "blocked" }], expected: "!" },
+    { name: "both at once: the question wins", agents: [{ address: "t2", status: "blocked" }, { address: "t1", status: "pending" }], expected: "?" },
+    { name: "nobody stuck: the card as it is", agents: [{ address: "t3", status: "working" }, { address: "t4", status: "done" }], expected: null },
+  ];
+  for (const c of cases) assert.equal(cardSignal(c.agents), c.expected, c.name);
 });

@@ -12,3 +12,12 @@ export function alarmedOf(agents, asking, blockedSince, now) {
     .sort((a, b) => blockedSince[a.address] - blockedSince[b.address]);
   return [...askers, ...stuck];
 }
+
+// What the calling card on the wall flashes, in turn with YOUR BUGS ARE OURS: "?" while
+// someone asks you a question (pending, NEED INTEL), else "!" while someone is cornered on a
+// permission (blocked), else nothing. A question comes first.
+export function cardSignal(agents) {
+  if (agents.some((a) => a.status === "pending")) return "?";
+  if (agents.some((a) => a.status === "blocked")) return "!";
+  return null;
+}

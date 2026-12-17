@@ -3,7 +3,7 @@
 import { div, PathBuilder } from "gpui-kit";
 import { run } from "herdr";
 import * as A from "./art.js";
-import { cutout } from "./kit/ui.js";
+import { cutout, DISPLAY_FONT } from "./kit/ui.js";
 
 const TRIM = "#4a2c1c";
 const TRIM_SHADE = "#2a170d";
@@ -141,7 +141,9 @@ export function whiteboard(x, y, rows) {
 
 // The crew's calling card, pinned to the wall over a red card behind it: red
 // corners, and the crew's emblem between two lines of ransom-note letters.
-// While someone is blocked a CAUGHT! stamp flashes across it.
+// While someone is blocked a CAUGHT! stamp flashes across it, and the card turns, in and out,
+// to a big "?" (someone asks you a question: NEED INTEL) or "!" (someone is CORNERED on a
+// permission); `signal` from lib/alarm.js's cardSignal, the question first.
 const CARD_THEME = { accent: "#d01e2c" };
 const CARD_RED = "#d01e2c";
 const CARD_INK = "#121014";
@@ -161,7 +163,22 @@ function domino() {
   return div().relative().w(68).h(34).flex_none().child(A.still("emblem-mask", 0, 34, 2));
 }
 
-export function callingCard(x, y, h, caught) {
+// The card's other face: one big ransom-note scrap, "?" violet or "!" red, over what it means.
+const SIGNALS = { "?": { scrap: "#7c4ddb", label: "NEED INTEL" }, "!": { scrap: "#d01e2c", label: "CORNERED" } };
+function signalFace(signal, W, ch, small) {
+  const { scrap, label } = SIGNALS[signal];
+  const big = small ? 30 : 42;
+  return div().absolute().left(0).top(0).size_full().bg(CARD_INK)
+    .children(corner(22, 6, false)).children(corner(22, 6, true))
+    .child(div().absolute().left(3).top(3).w(W - 6).h(ch - 6).border_1().border_color("#f4f1ea55"))
+    .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(2)
+      .child(div().px(8).bg(scrap).border(1).border_color("#000000").font_family(DISPLAY_FONT).text_size(big)
+        .text_color("#ffffff").child(signal))
+      .child(cutout(CARD_THEME, label, small ? 8 : 9)))
+    .loop("opacity", { from: 0, to: 1, period: 2400 });
+}
+
+export function callingCard(x, y, h, caught, signal = null) {
   const ch = Math.min(h, 100);
   const small = ch < 76;
   const W = 124;
@@ -171,7 +188,8 @@ export function callingCard(x, y, h, caught) {
     .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(0)
       .child(cutout(CARD_THEME, "YOUR BUGS", small ? 9 : 11))
       .child(domino())
-      .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11)));
+      .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11)))
+    .when(Boolean(SIGNALS[signal]), (el) => el.child(signalFace(signal, W, ch, small)));
   return div().absolute().left(x).top(y).w(W + 6).h(ch + 14)
     .child(div().absolute().left(5).top(12).w(W).h(ch).bg("#8e1a28"))
     .child(card)

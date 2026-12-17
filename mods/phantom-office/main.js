@@ -19,7 +19,7 @@ import { allOutLayer } from "./allout.js";
 import { boardPlate } from "./board.js";
 import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
-import { alarmedOf } from "./lib/alarm.js";
+import { alarmedOf, cardSignal } from "./lib/alarm.js";
 import { stolen, plateDots } from "./lib/targets.js";
 import { withPending, boardKey } from "./pending.js";
 import { addLoot, lootToday, lootPile } from "./lib/loot.js";
@@ -683,7 +683,7 @@ export default class Office extends View {
     const cardX = Math.round(g.table.x + g.table.w / 2 - 62);
     // The cat clock: midway between the calling card and the heist board.
     const clockX = Math.round((cardX + 124 + zoneX) / 2 - A.w("clock-cat-red") / 2);
-    els.push(D.callingCard(cardX, 12, winH, blockedNow));
+    els.push(D.callingCard(cardX, 12, winH, blockedNow, cardSignal(withPending(list, all)))); // "?" a question, "!" cornered
     const busy = [[cardX - 16, cardX + 146], [g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
