@@ -770,30 +770,78 @@ export default class Office extends View {
     return A.still(k % 2 ? "chair-front-black" : "chair-front-crimson", s.x - 14 * S, g.floorY - 15 * S);
   }
 
-  // The heist table: a heavy wooden table with a red runner, the plans and a candle on it.
+  // The heist table: a heavy dark-wood table. A thick bevelled top with grain, an apron of
+  // raised panels under a brass strip, turned legs, and a red velvet runner hanging over the
+  // front with a gold fringe and the crew's mask stitched on it. The plans and a candle on top.
   heistTable(g, when) {
     const S = g.S, f = g.floorY;
     const { x, w, top } = g.table;
     const mid = x + w / 2;
-    const els = [
-      shade(mid, f - S, w + 16 * S, 8 * S, 0.35),
-      div().absolute().left(x + 2 * S).top(top).w(5 * S).h(f - top).bg("#2a170d"),
-      div().absolute().left(x + w - 7 * S).top(top).w(5 * S).h(f - top).bg("#2a170d"),
-      div().absolute().left(x + S).top(top + 5 * S).w(w - 2 * S).h(f - top - 9 * S).bg("#3e2416"),
-    ];
-    for (let px = x + 14 * S; px < x + w - 8 * S; px += 14 * S) els.push(div().absolute().left(px).top(top + 6 * S).w(S).h(f - top - 11 * S).bg("#2e1a10"));
+    const WOOD = { dark: "#1e110a", deep: "#2a170d", base: "#3e2416", mid: "#53311d", light: "#6b4128", edge: "#8a5636", shine: "#a8703f" };
+    const box = (l, t, bw, bh, c) => div().absolute().left(l).top(t).w(bw).h(bh).bg(c);
+    const els = [];
+    // turned legs, set in from the ends
+    for (const lx of [x + 3 * S, x + w - 10 * S]) {
+      els.push(
+        box(lx + S, top + 4 * S, 5 * S, f - top - 4 * S, WOOD.deep),
+        box(lx + S, top + 4 * S, S, f - top - 4 * S, WOOD.mid),
+        div().absolute().left(lx).top(f - 12 * S).w(7 * S).h(5 * S).rounded(2 * S).bg(WOOD.base).border_1().border_color(WOOD.dark),
+        div().absolute().left(lx).top(f - 3 * S).w(7 * S).h(3 * S).rounded_t(S).bg(WOOD.deep).border_1().border_color(WOOD.dark),
+      );
+    }
+    // the apron: a run of raised panels
+    const ax = x + S, aw = w - 2 * S, at = top + 5 * S, ah = Math.max(10 * S, f - top - 17 * S);
+    els.push(box(ax, at, aw, ah, WOOD.base), box(ax, at + ah, aw, S, WOOD.dark));
+    const n = Math.max(3, Math.round(aw / (26 * S)));
+    const pw = (aw - (n + 1) * 2 * S) / n;
+    for (let k = 0; k < n; k++) {
+      const px = ax + 2 * S + k * (pw + 2 * S), py = at + 2 * S, ph = ah - 4 * S;
+      els.push(
+        box(px, py, pw, ph, WOOD.deep),
+        box(px + S, py + S, pw - 2 * S, ph - 2 * S, WOOD.mid),
+        box(px + S, py + S, pw - 2 * S, S, WOOD.light),
+        box(px + S, py + ph - 2 * S, pw - 2 * S, S, WOOD.base),
+        box(px + 2 * S, py + 3 * S, pw - 4 * S, ph - 6 * S, WOOD.base),
+        box(px + 2 * S + (k % 2 ? pw * 0.3 : pw * 0.55), py + 4 * S, S, ph - 8 * S, WOOD.deep).opacity(0.6),
+      );
+    }
+    // the brass strip under the top, with a stud at each end
+    els.push(box(ax, at, aw, S, "#c9a24a"), box(ax, at + S, aw, S / 2, "#6a4a1c"),
+      div().absolute().left(ax + S).top(at - S / 2).size(2 * S).rounded_full().bg("#e8c868"),
+      div().absolute().left(ax + aw - 3 * S).top(at - S / 2).size(2 * S).rounded_full().bg("#e8c868"));
+    // the top: thick, bevelled, with grain
+    const tx = x - 4 * S, tw = w + 8 * S;
     els.push(
-      div().absolute().left(x + S).top(f - 5 * S).w(w - 2 * S).h(S).bg("#2a170d"),
-      div().absolute().left(mid - w * 0.2).top(top + 3 * S).w(w * 0.4).h(13 * S).bg("#8e1a28"),
-      div().absolute().left(mid - w * 0.2).top(top + 15 * S).w(w * 0.4).h(S).bg("#c42a38"),
-      div().absolute().left(x - 3 * S).top(top).w(w + 6 * S).h(4 * S).bg("#6b4128"),
-      div().absolute().left(x - 3 * S).top(top).w(w + 6 * S).h(S).bg("#8a5636"),
-      div().absolute().left(x - 3 * S).top(top + 4 * S).w(w + 6 * S).h(S).bg("#1e110a"),
-      // the plans, unrolled, and a rolled-up spare
-      div().absolute().left(mid - 16 * S).top(top - S).w(30 * S).h(S).bg("#d8e6f5"),
-      div().absolute().left(mid - 15 * S).top(top - 2 * S).w(28 * S).h(S).bg("#2f5d9a"),
-      div().absolute().left(mid + 16 * S).top(top - 3 * S).w(12 * S).h(3 * S).rounded(S).bg("#3d6fb0"),
-      A.still(when === "winter" ? "t-snowglobe" : "t-candle", mid - 22 * S, top + S),
+      box(tx, top, tw, 5 * S, WOOD.light),
+      box(tx, top, tw, S, WOOD.shine),
+      box(tx + S, top + S, tw - 2 * S, S, WOOD.edge),
+      box(tx, top + 4 * S, tw, S, WOOD.base),
+      box(tx + 2 * S, top + 5 * S, tw - 4 * S, S, WOOD.dark),
+    );
+    for (let gx = tx + 9 * S, k = 0; gx < tx + tw - 14 * S; gx += 19 * S, k++)
+      els.push(box(gx, top + 2 * S + (k % 2) * S, (k % 3 ? 8 : 12) * S, S / 2, WOOD.base).opacity(0.7));
+    // the velvet runner over the front, the fringe, the mask stitched on it
+    const rw = Math.min(w * 0.36, 70 * S), rx = mid - rw / 2, rh = Math.min(ah, 18 * S);
+    els.push(
+      box(rx, top - S, rw, S, "#b02434"),
+      box(rx, top, rw, 5 * S, "#8e1a28"),
+      box(rx, at - S, rw, rh, "#7d1724"),
+      box(rx, at - S, S, rh, "#a8222f"),
+      box(rx + rw - S, at - S, S, rh, "#4e0f19"),
+      box(rx + rw * 0.33, at, S / 2, rh - 2 * S, "#5e121c"),
+      box(rx + rw * 0.66, at, S / 2, rh - 2 * S, "#5e121c"),
+      box(rx, at + rh - 2 * S, rw, S, "#c9a24a"),
+    );
+    for (let fx = rx + S; fx < rx + rw - S; fx += 2 * S) els.push(box(fx, at + rh - S, S, 2 * S, "#e0b84a"));
+    const k = S * 0.5;
+    els.push(div().absolute().left(mid - 17 * k).top(at + rh / 2 - 9 * k - S).w(34 * k).h(17 * k).opacity(0.9).child(A.still("emblem-mask", 0, 17 * k, k)));
+    // on top: the plans, unrolled, a rolled-up spare, and a candle
+    els.push(
+      box(mid - 18 * S, top - S, 34 * S, S, "#d8e6f5"),
+      box(mid - 17 * S, top - 2 * S, 32 * S, S, "#2f5d9a"),
+      box(mid - 6 * S, top - 2 * S, 3 * S, S, "#d01e2c"),
+      div().absolute().left(mid + 18 * S).top(top - 3 * S).w(12 * S).h(3 * S).rounded(S).bg("#3d6fb0").border_1().border_color("#1d3a60"),
+      A.still(when === "winter" ? "t-snowglobe" : "t-candle", mid - 26 * S, top + S),
     );
     return els;
   }
