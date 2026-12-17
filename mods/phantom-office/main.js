@@ -909,14 +909,14 @@ export default class Office extends View {
 
   // The press about the crew, from x, pinned up like a collage: the front page high on the left,
   // WHO ARE THEY? lower on its right (over its edge, under its headline), the small NO TRACE
-  // across both under the photo, and JAPAN NEW HEROES pinned lowest, over NO TRACE's foot.
+  // across both under the photo, and JAPAN SAVIORS pinned lowest, over NO TRACE's foot.
   // Only the front page may sit over the gear locker, and it stays high.
   press(x) {
     return [
       this.frontPage(x, 16),
       this.clipping(x + 80, 42, CLIPPINGS[0]),
       this.smallClip(x + 44, 66, "NO TRACE", 50, 2),
-      this.smallClip(x + 22, 86, "JAPAN NEW HEROES", 78, 3),
+      this.smallClip(x + 22, 86, "JAPAN SAVIORS", 70, 3),
     ];
   }
 
