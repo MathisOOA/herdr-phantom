@@ -366,10 +366,10 @@ export default class Office extends View {
     const slot = A.SLOT * P;
     const row = [
       ["door", A.w("door"), 6], ["umbrellas", A.w("umbrellas"), 6, 3], ["plantL", A.w("fig"), 4],
-      ["treasure", 30 * S, 10 + WALL_SHIFT, 2],
+      ["treasure", 30 * S, 10 + WALL_SHIFT + A.w("monstera") / S, 2],
       ["desks", T.zoneWidth(deskCount) * S, 14], ["counter", A.w("counter"), 30], ["cooler", A.w("cooler"), 30],
       ["couch", A.w("couch-lavender"), 4], ["lamp", A.w("floorlamp"), 6, 3],
-      ["tree", A.w("cattree"), 8, 3], ["plantR", A.w("monstera"), 0],
+      ["tree", A.w("cattree"), 8, 3],
     ].map(([key, w, gap, drop = 0]) => ({ key, w, gap: gap * S, drop }));
     const total = () => row.reduce((n, p) => n + p.w + p.gap, 0);
     // What the room can't do without: everything but the extras (drop 3). The scale shrinks to fit it.
@@ -379,6 +379,8 @@ export default class Office extends View {
     const at = {};
     let x = Math.max(12, Math.round((W - total()) / 2));
     for (const p of row) { at[p.key] = x; x += p.w + p.gap; }
+    // the monstera stands back against the wall at the room's right end, behind the lounge
+    at.plantR = x - A.w("monstera");
     const x0 = at.desks;
     // The heist table, and who sits where round it.
     const table = { x: x0 + T.TABLE.reach * S, w: T.tableLength(deskCount) * S, top: floorY - T.TABLE.top * S };
@@ -723,7 +725,7 @@ export default class Office extends View {
       ...(at.armchair == null ? [] : [under("armchair", at.armchair)]),
       ...(at.lamp == null ? [] : [shade(at.lamp + A.w("floorlamp") / 2, f - S, 18 * S, 5 * S)]),
       ...(at.tree == null ? [] : [under("cattree", at.tree)]),
-      under("monstera", at.plantR), shade(at.plantL + A.w("fig") / 2, f - S, A.w("fig"), 6 * S),
+      shade(at.plantL + A.w("fig") / 2, f - S, A.w("fig"), 6 * S),
       A.still("rug", g.coolerX + A.w("cooler") / 2 - A.w("rug") / 2, f + 10 * S),
       A.still("counter", at.counter, f),
       ...this.steam(at.counter + A.w("counter") * 0.2, f - A.h("counter") * 0.7, S, 7),
@@ -734,11 +736,10 @@ export default class Office extends View {
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),
       ...(at.lamp == null ? [] : [A.still("floorlamp", at.lamp, f)]),
       ...(at.tree == null ? [] : [A.still("cattree", at.tree, f), A.still("t-catbowl", at.tree - 6 * S, f + 5 * S), A.still("t-yarn", at.tree + 30 * S, f + 6 * S)]),
-      A.still("monstera", at.plantR, f),
       when === "winter" ? A.still("xmastree", at.plantL - 5 * S, f) : A.still("fig", at.plantL, f),
     ];
     if (when === "halloween") els.push(
-      A.still("pumpkin", at.plantL + 14 * S, f + 4 * S), A.still("pumpkin", at.plantR - 16 * S, f + 4 * S),
+      A.still("pumpkin", at.plantL + 14 * S, f + 4 * S), A.still("pumpkin", at.plantR - 16 * S, g.wallBase + 6 * S),
       A.still("pumpkin", at.couch - 22 * S, f + 4 * S));
     return els;
   }
@@ -944,7 +945,10 @@ export default class Office extends View {
     // and over it, on the wall, the WHO ARE THEY? clipping (unless the wall already hung one there)
     const mid = gearX == null ? null : gearX + w / 2;
     const clip = mid != null && !(this.clipsAt ?? []).some((c) => Math.abs(c - mid) < 90);
+    const plant = A.w("monstera");
     return [
+      shade(g.at.plantR + plant / 2, base - S, plant + 4 * S, 6 * S),
+      A.still("monstera", g.at.plantR, base),
       ...(gearX == null ? [] : this.gear(g, base, gearX)),
       ...this.safe(g, this.safeHover || Date.now() < (this.safeOpen ?? 0), safeX, base),
     ];
