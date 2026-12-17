@@ -7,12 +7,28 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
 - **Sidebar (280 px):** search, spaces, agents, then **TARGETS**: your Asana tasks from one
   project, grouped by the board's columns (In progress, To do, Blocked, Review), with filter
   chips, due dates in red when overdue, and a timer button on each card.
-- **The Office (top strip, 250 px, resizable 170 to 520):** the Office scene by DustyPolk, unchanged: a cream
-  room where every agent is a chibi coworker (Berry, Biscuit, Jazz, Kuma, Mochi, Plum, Pops, Ribbit) with a desk.
-  Working agents type; idle ones walk to the water cooler and nap on the couch after 10 minutes; a blocked
-  agent waves with a "!" bubble (fire alarm after 5 minutes); a finished one jumps in confetti. Sub-agents are
-  tiny animals in neckties, remote agents join on a video-call screen, and a cat roams. The room is cream and
-  pastel on purpose, against the black and red frame. Full behaviour: github.com/DustyPolk/herdr-office RECIPE.md.
+- **The Hideout (top strip, 250 px, resizable 170 to 520):** DustyPolk's Office scene, turned into a thieves'
+  hideout: an attic over a back-alley café, with rafters, near-black striped wallpaper and a red-trimmed black wainscot, newspaper clippings about the crew pinned up, warm string lights, red
+  curtains and windows onto the city across the alley (lit windows, a flickering neon sign). Every agent is a chibi
+  thief in a domino mask, a long coat in their own colour (crimson, black, navy, plum, leather, forest; hoods
+  included) and red gloves. Jazz is the crew's cat burglar instead: a fitted scarlet catsuit, the red mask, cat ears dark
+  like the hair with a red rim and a pink inside, black gloves and a curled tail (`CATS` in `tools/thief-sprites.py`). Biscuit is the crew's rider: black riding leathers with a silver zip, a belt with a buckle and a
+  silver spike on each shoulder, steel-plated knuckles, and an opaque steel visor with eye slits (`RIDERS`). The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (black, in a red frame like the calling card: on the
+  job, stolen, cornered, laying low), the crew's calling card stuck to the wall with a dagger over a red card (red pixel corners, the crew's emblem, a red
+  pixel-art masquerade mask (`tools/emblem.py`), between ransom-note letters, "YOUR BUGS ARE OURS"; a CAUGHT! stamp
+  flashes in its corner while an agent is blocked), and a WANTED poster of the busiest agent.
+  The windows keep evening hours: dusk by day, deep night with stars after 9 pm. Name plates are black with a red edge.
+  **No desks: the crew works round one heist table** (red runner, the plans, a candle). One thief sits at each end,
+  side-on, typing in a chair; everyone else sits behind it facing the room, in one of the crew's cat-eared office chairs
+  turned to face the room, whose back, ears and armrests show over the table (and round them), over a laptop seen from the back (its top edge glows blue, red or green with their
+  status). There are always three chairs behind, so the table has at least 5 seats; it grows with the crew.
+  Round it, activity corners: a workbench with the target's map by the door, the café counter and the water cooler,
+  then the lounge (couch, armchair, lamp, cat tree). The extras (umbrellas, lamp, cat tree) go first on a narrow
+  strip; after that the scene shrinks rather than drop the workbench or the armchair.
+  Behaviour is upstream's: working agents type; idle ones walk to the water cooler and nap on the couch after 10
+  minutes; a blocked agent waves with a "!" bubble (alarm after 5 minutes); a finished one jumps in confetti.
+  Sub-agents are tiny animals in neckties, remote agents join on a video-call screen, and a cat roams.
+  Full behaviour: github.com/DustyPolk/herdr-office RECIPE.md.
 - **Work area:** the terminal pane with a 2 px red focus ring, and Files/Changes on the right.
 - **Status bar (44 px):** chips for agents, model, branch, 5-hour, 7-day and 30-day spend,
   and context use; then Stats, the task timer, and red buttons for voice dictation (`●`), the palette, Files,
@@ -44,7 +60,7 @@ Titles use a ransom-note cut-out style built from the Anton font.
 | Layout + preview | `layouts/phantom.json`, `layouts/phantom.svg` |
 | Shared UI kit (cut-out, slant chips, meters, Anton) | `mods/phantom-kit/` (copied into each mod's `kit/` by `install.sh`) |
 | Targets | `mods/phantom-tasks/` (`sources/asana.js`, `lib/tasks.js`) |
-| Office strip | `mods/phantom-office/` (`main.js`, `art.js`, `decor.js`, `sprites.js`, `assets/`; copied from DustyPolk's Office, MIT, see its `LICENSE`) |
+| Hideout strip | `mods/phantom-office/` (`main.js`, `art.js`, `decor.js`, `fit.js`, `sprites.js`, `assets/`; from DustyPolk's Office, MIT, see its `LICENSE`). The thieves and the dark furniture are made from the Office sprites by `tools/thief-sprites.py` and `tools/hideout-props.py` (run them on the original assets, never twice on the same files); `tools/mirror-sprites.py` makes the left-facing typing loops and chairs for the table's right end, and the front-facing chairs behind it (`chair-front-crimson`, `chair-front-black`). Seats round the table: `table.js` |
 | Status bar | `mods/phantom-status/` (`lib/voice.js` is the mic button's logic, `bin/voice.sh` does the recording; `sounds/` holds the attention sounds `tools/make-sounds.py` synthesises: point herdr's `settings.json` `sounds.blocked` at `mods/phantom-status/sounds/silence.mp3` so the bar plays one for a permission and another for a question) |
 | Heist report | `mods/phantom-stats/` (`bin/usage.mjs`, `lib/usage.js`) |
 
@@ -54,7 +70,7 @@ Titles use a ransom-note cut-out style built from the Anton font.
   `mods/phantom-tasks/config.local.json`, which is git-ignored. Never commit it.
 - **Runs programs:** the status bar and report run `node` (the usage script); the Asana button
   runs `open` with the task's URL. Voice dictation runs `sh bin/voice.sh`, which runs `ffmpeg` (microphone),
-  `whisper-cli`, `pbcopy` and `pbpaste`. The Office strip runs no programs.
+  `whisper-cli`, `pbcopy` and `pbpaste`. The Hideout strip runs no programs.
 - **Reads your logs:** usage reads `~/.claude/projects/**/*.jsonl` and keeps a cache in
   `~/.config/herdr-app/data/phantom-stats/cache.json`. Nothing leaves your machine.
 - **Voice stays local.** Audio and text never leave the machine. State lives in
@@ -65,13 +81,15 @@ Titles use a ransom-note cut-out style built from the Anton font.
   clipboard is lost. The mic is device `:0` (override with `VOICE_MIC`); if the wrong input is used, list devices
   with `ffmpeg -f avfoundation -list_devices true -i ""`.
 - Prices are list prices per million tokens; your plan may bill differently.
-- **The room is wider than the strip on a normal window.** The strip is the window width minus the 280 px sidebar,
-  and the room needs about 1240 px for 3 desks, 1430 for 4, 1630 for 5 and 1820 for 6. On a window around 1500 px
-  wide the couch is cut off, and with 5 or more agents the water cooler and the last desks are off-screen (idle
-  agents walk out of view and cannot be clicked). Fold the sidebar (`cmd-b`) to gain 280 px. A 200 px strip does
-  not help: the width stays the same and the top of the room gets cropped. This is how upstream Office behaves too.
+- **Herdr's zoom:** the strip's size comes in window px and is divided by `settings().zoom` (1.1 here), so the
+  room lays out in the px it is drawn in. Upstream Office does not do this, which is why its right end hung off.
+- **Narrow strips:** when the whole room (door to couch) does not fit across the strip, the scene shrinks in
+  half steps (down to scale 2) instead of cutting the couch off. Sprites are a little softer at the in-between
+  scales. Folding the sidebar (`cmd-b`) gives the room 280 px back.
+- **Masks:** each thief's mask is placed from their eye line, read off their still. In one frame of Plum's jump
+  the mask slips off.
 - Images load a moment after a mod first appears: a screenshot taken right after switching can show an empty room.
-- The Office strip makes no network call: `WEATHER` is `false` in `mods/phantom-office/main.js`. Setting it to `true` sends your IP to ipapi.co and Open-Meteo.
+- The Hideout strip makes no network call: `WEATHER` is `false` in `mods/phantom-office/main.js`. Setting it to `true` sends your IP to ipapi.co and Open-Meteo.
 - `install.sh` only copies. After replacing a mod, delete its folder in `~/.config/herdr-app/mods/` first, or old files stay.
 - Jira support is not in yet: `sources/` is where a `jira.js` would go.
 

@@ -42,3 +42,27 @@ test("every intern animal has a right- and a left-facing png", () => {
     }
   }
 });
+
+// The heist table's right end: its thief types facing left, in a chair turned round.
+test("every thief can type facing left, and every chair is turned round", () => {
+  const fixture = {
+    cast: ["berry", "biscuit", "jazz", "kuma", "mochi", "plum", "pops", "ribbit"],
+    chairs: ["chair-side-pink", "chair-side-sky", "chair-side-mint", "chair-side-butter"],
+  };
+  for (const who of fixture.cast) assert.ok(existsSync(asset(`p-${who}-type-l`, "webp")), `missing p-${who}-type-l.webp`);
+  for (const chair of fixture.chairs) {
+    assert.ok(existsSync(asset(`${chair}-l`, "png")), `missing ${chair}-l.png`);
+    assert.ok(existsSync(asset(`${chair}-front-l`, "png")), `missing ${chair}-front-l.png`);
+  }
+});
+
+// The chairs behind the heist table face the room.
+test("the front-facing chairs exist, in crimson and black", () => {
+  const fixture = { chairs: ["chair-front-crimson", "chair-front-black"] };
+  for (const chair of fixture.chairs) assert.ok(existsSync(asset(chair, "png")), `missing ${chair}.png`);
+});
+
+test("the calling card's emblem exists", () => {
+  const fixture = { emblem: "emblem-mask" };
+  assert.ok(existsSync(asset(fixture.emblem, "png")), `missing ${fixture.emblem}.png`);
+});

@@ -6,6 +6,19 @@ import { SIZE, ANIM, CAST, LIVE } from "./sprites.js";
 
 export { SIZE, CAST };
 
+// The chairs behind the heist table, facing the room (made by tools/mirror-sprites.py).
+SIZE["chair-front-crimson"] = [28, 43];
+SIZE["chair-front-black"] = [28, 43];
+// The calling card's emblem (made by tools/emblem.py).
+SIZE["emblem-mask"] = [34, 17];
+
+// Typing facing left, for the heist table's right end: the same loop flipped, so the point
+// between the feet moves to the other side of the picture.
+for (const who of CAST) {
+  const t = ANIM[`p-${who}-type`];
+  if (t) ANIM[`p-${who}-type-l`] = [t[0], t[1], -t[0] - t[2], t[3]];
+}
+
 // px per art unit, and per sprite pixel (half a unit). The scene sets them from its height.
 export let P = 4;
 export let S = 2;
