@@ -272,13 +272,19 @@ export function banner(W, y, text, bg) {
 }
 
 // A spinning red light over the desk, and the whole room washed red in time.
-export function alarm(W, H, x) {
-  // A rotating beacon hung from the ceiling over the desk that needs you: its two beams flash in
+export function alarm(W, H, xs) {
+  // A rotating beacon hung from the ceiling over each desk that needs you (`xs`): its two beams flash in
   // turn, so the light seems to sweep round, the lamp pulses, and the room takes a faint red wash.
   const S = A.S, bw = A.w("alarm-beacon"), apex = 15 * S;
   const sweep = (from, to) => ({ from, to, period: 900, easing: "ease-in-out" });
   return [
     div().absolute().left(0).top(0).w(W).h(H).bg("#ff2a2a").loop("opacity", sweep(0, 0.07)),
+    ...xs.flatMap((x) => beacon(x, S, bw, apex, sweep)),
+  ];
+}
+
+function beacon(x, S, bw, apex, sweep) {
+  return [
     A.still("alarm-beam-l", x - A.w("alarm-beam-l") + 2 * S, apex + A.h("alarm-beam-l")).loop("opacity", sweep(0.95, 0)),
     A.still("alarm-beam-r", x - 2 * S, apex + A.h("alarm-beam-r")).loop("opacity", sweep(0, 0.95)),
     div().absolute().left(x - 16 * S).top(4 * S).w(32 * S).h(24 * S).rounded_full().bg("#ff3a3a").loop("opacity", sweep(0.05, 0.22)),

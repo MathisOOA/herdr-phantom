@@ -626,7 +626,7 @@ export default class Office extends View {
         ...this.vignette(W, H),
         ...this.spotlights(H, g, here),
         ...this.highFives(g, here, place, now),
-        ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address]))
+        ...(alarmed.length ? D.alarm(W, H, [...new Set(alarmed.map((a) => g.tableSpot(this.desk[a.address])))]) // a beacon over each
           : cornered.length ? this.beacon(W, H, g, cornered[0]) : []),
         ...this.gatherBubble(),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
