@@ -103,15 +103,21 @@ export default class PhantomStatus extends View {
 
     const text = (v, color = t.foreground) => div().font_family(DISPLAY_FONT).text_size(13).text_color(color).child(v);
     const dim = (v) => div().text_size(11.5).text_color(t.dim).child(v);
-    const chip = (id, ...kids) => h_flex().id(id).flex_none().h(30).px(8).gap(6).items_center().bg(t.surface).border(1).border_color(t.border).children(kids);
-    const square = (id, glyph, onClick) => div().id(id).w(32).h(30).flex().items_center().justify_center()
-      .bg(t.accent).text_color(t.accent_foreground).font_family(DISPLAY_FONT).text_size(14)
-      .hover((st) => st.bg("#ff2a31")).child(glyph).on_click(onClick);
+    // Game-style slanted chips: the kit cannot skew, so dark wedges at both ends cut the corners.
+    const wedge = (side, bg) => div().w(5).h_full().bg(t.chrome)
+      .when(side === "l", (e) => e.border_r(2).border_color(bg))
+      .when(side === "r", (e) => e.border_l(2).border_color(bg));
+    const slanted = (id, bg, fg, kids) => h_flex().id(id).flex_none().h(30).items_center().bg(bg).text_color(fg)
+      .child(wedge("l", bg)).child(h_flex().px(5).gap(6).items_center().children(kids)).child(wedge("r", bg));
+    const chip = (id, ...kids) => slanted(id, "#1a1a1a", t.foreground, kids);
+    const square = (id, glyph, onClick, bg = t.accent, fg = t.accent_foreground) =>
+      slanted(id, bg, fg, [div().w(14).flex().justify_center().font_family(DISPLAY_FONT).text_size(14).child(glyph)]).on_click(onClick);
 
     const voice = shared(VOICE_KEY) ?? IDLE;
-    const mic = square("st-voice", voice === TRANSCRIBING ? "…" : voice === RECORDING ? "■" : "●", (_e, cx) => this.voiceClick(cx))
-      .when(voice === RECORDING, (e) => e.bg(t.foreground).text_color("#ff2a31").loop("opacity", { from: 0.45, to: 1, period: 900 }))
-      .when(voice === TRANSCRIBING, (e) => e.bg(t.surface).text_color(t.dim));
+    const micBg = voice === RECORDING ? t.foreground : voice === TRANSCRIBING ? "#1a1a1a" : t.accent;
+    const micFg = voice === RECORDING ? "#ff2a31" : voice === TRANSCRIBING ? t.dim : t.accent_foreground;
+    const mic = square("st-voice", voice === TRANSCRIBING ? "…" : voice === RECORDING ? "■" : "●", (_e, cx) => this.voiceClick(cx), micBg, micFg)
+      .when(voice === RECORDING, (e) => e.loop("opacity", { from: 0.45, to: 1, period: 900 }));
 
     const left = h_flex().flex_1().min_w(0).gap(6).items_center().overflow_hidden()
       .child(chip("st-agents", dim("AGENTS"), text(agentCountLabel(all))))

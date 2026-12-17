@@ -70,3 +70,15 @@ test("office fires All-Out through the pure rule and clears it with its own time
 test("all-out layer has no click handlers", () => {
   assert.equal(/on_click|on_mouse|\.id\(/.test(src("phantom-office/allout.js")), false);
 });
+
+test("status bar chips and buttons are drawn slanted, through shared wedge helpers", () => {
+  const s = src("phantom-status/main.js");
+  assert.match(s, /const wedge = /);
+  assert.match(s, /const chip = \(id, \.\.\.kids\) => slanted\(/);
+  assert.match(s, /const square = \(id, glyph, onClick, bg = t\.accent, fg = t\.accent_foreground\) =>\s+slanted\(/);
+});
+
+test("status bar keeps the voice click passing its own cx", () => {
+  const s = src("phantom-status/main.js");
+  assert.match(s, /\(_e, cx\) => this\.voiceClick\(cx\)/);
+});
