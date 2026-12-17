@@ -209,16 +209,16 @@ def dress(small, who, cuts, coat_colors, anim=""):
         cat_tail(o, W, H, chin, back_left=anim in ("type", "walk", "drink"))
     return out
 
-EAR = [".O.......",  # the left ear, dark like the hair: O outline, K ear, H its lit edge, P pink inside
-       "OOO......",
-       "OKHO.....",
-       "OKPHO....",
-       "OKPPHO...",
-       "OKPPPKO..",
-       "OKKKKKKO."]
+EAR = [".R.......",  # the left ear, dark like the hair: R a rim in the mask's red, K ear, H its lit edge, P pink
+       "RRR......",
+       "RKHR.....",
+       "RKPHR....",
+       "RKPPHR...",
+       "RKPPPKR..",
+       "RKKKKKKR."]
 
 def cat_ears(o, W, H, top, m):
-    """Two pointed ears rising from the hair at the head's top corners, dark with a pink inside."""
+    """Two pointed ears rising from the hair at the head's top corners, dark with a pink inside and a red rim."""
     base = min(H - 1, top + 5)  # the ear's last rows sit in the hair
     xs = [x for x in range(W) if o[x, base][3] >= 128]
     if len(xs) < 12: return
