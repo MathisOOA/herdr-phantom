@@ -6,7 +6,7 @@
 // Three finishes in five minutes and pizza arrives. A cat lives here. Lights go down after
 // dark, the windows show the real weather, and the office decorates for the season.
 // Hover anyone to see what they're working on; click them to go to their terminal.
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, PathBuilder, Background } from "gpui-kit";
 import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings } from "herdr";
 import * as A from "./art.js";
 import * as D from "./decor.js";
@@ -40,6 +40,24 @@ const HANGING = ["hang-ivy", "hang-pink"];
 // Headlines on the newspaper clippings pinned between things on the wall.
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
 const COURIER = "courier";
+
+// A soft contact shadow on the floor, centred on x, its middle on the floor line y.
+function shade(x, y, w, h, o = 0.3) {
+  return div().absolute().left(x - w / 2).top(y - h / 2).w(w).h(h).rounded_full().bg("#000000").opacity(o);
+}
+// A layer filling (x, y, w, h) with a gradient (angle as in CSS: 180 is top to bottom).
+function gradient(x, y, w, h, angle, from, to) {
+  const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
+  return div().absolute().left(x).top(y).w(w).h(h)
+    .child(globalThis.window.paint_path(rect, Background.linear_gradient(angle, from, to)).absolute().top(0).left(0).size_full());
+}
+// A filled shape in a (x, y, w, h) box, from points given as fractions of the box.
+function shape(x, y, w, h, points, fill) {
+  let b = PathBuilder.fill().move_to(`${points[0][0] * 100}%`, `${points[0][1] * 100}%`);
+  for (const [px, py] of points.slice(1)) b = b.line_to(`${px * 100}%`, `${py * 100}%`);
+  return div().absolute().left(x).top(y).w(w).h(h)
+    .child(globalThis.window.paint_path(b.close().build(), fill).absolute().top(0).left(0).size_full());
+}
 // Boxes, in sprite px: how far above the floor a desk's box reaches, and an intern's box.
 const DESK_TOP = 96;
 const INTERN_W = 30, INTERN_H = 44;
@@ -383,7 +401,9 @@ export default class Office extends View {
         ...this.leavers(g, now),
         ...(party ? [this.courier(party, counter, courierTrip, g, now, cx)] : []),
         this.kitty(g, cx),
-        ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : []),
+        ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
+        ...this.windowLight(H, g, dark),
+        ...this.vignette(W, H),
         ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address])) : []),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
         ...(list.length ? [] : [this.sign(W, g)]),
@@ -410,6 +430,8 @@ export default class Office extends View {
     for (let y = wallBottom + 12; y < H; y += 14) els.push(div().absolute().left(0).top(y).w(W).h(1).bg("#3a2419"));
     for (let i = 0, y = wallBottom; y < H; i++, y += 14)
       for (let x = (i % 2) * 60 + 20; x < W; x += 120) els.push(div().absolute().left(x).top(y).w(1).h(13).bg("#3a2419"));
+    // The floor darkens towards the back wall, with a shadow line under the skirting.
+    els.push(gradient(0, wallBottom, W, Math.min(40, H - wallBottom), 180, "#0a0709cc", "#0a070900"));
 
     // Along the wall. Over the room: windows and pictures, with the incident sign,
     // Employee of the Month and the remote call in the first odd spots, and plants hanging
@@ -434,6 +456,8 @@ export default class Office extends View {
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
     let pictures = 0, windows = 0;
+    this.windows = [];
+    const pane = (x) => { this.windows.push({ x, w: 120, sill: 18 + winH }); return D.windowPane(x, 18, 120, winH, s, weather, windows++); };
     for (let x = 16, k = 0, side = 0; x < W - 40;) {
       const hit = busy.find(([a, b]) => x + 120 > a && x < b);
       if (hit) { x = hit[1]; continue; }
@@ -445,7 +469,7 @@ export default class Office extends View {
           els.push(D.against(furniture.shift(), x, base));
           x += A.w(name) + 16;
         } else if (x + 120 < W - 8) {
-          els.push(D.windowPane(x, 18, 120, winH, s, weather, windows++));
+          els.push(pane(x));
           x += 136;
         } else break;
         continue;
@@ -455,7 +479,7 @@ export default class Office extends View {
       else if (k % 5 === 4) {
         const pic = PICTURES[pictures++ % PICTURES.length];
         els.push(D.picture(x + 60 - A.w(pic[0]) / 2, 22, pic));
-      } else els.push(D.windowPane(x, 18, 120, winH, s, weather, windows++));
+      } else els.push(pane(x));
       const gap = x + 170;
       if (!busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end)
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
@@ -485,6 +509,7 @@ export default class Office extends View {
     const lapA = g.x0, lapB = Math.max(g.x0 + 60, g.zoneX - A.w("t-roomba") - 8);
     els.push(A.still("t-roomba", lapA, wallBottom + 8 * S).loop("left", { from: lapA, to: lapB, period: Math.max(20000, (lapB - lapA) * 90), easing: "linear" }));
     els.push(...D.stringLights(W, 12, when === "winter" || when === "newyear" ? undefined : ["#ffcf7a", "#ff8a5c", "#ffcf7a", "#e83a4a"]));
+    els.push(...this.neon(g, winH));
     if (when === "newyear") els.push(D.banner(W, rail - 30, "HAPPY NEW YEAR", "#a98be8"));
     if (when === "valentine") els.push(D.banner(W, rail - 30, "♥  HAPPY VALENTINE'S  ♥", "#f08fa8"));
     return els;
@@ -494,7 +519,13 @@ export default class Office extends View {
   lounge(g, pizzaHere, when) {
     const { S, at } = g;
     const f = g.floorY;
+    const under = (name, x) => shade(x + A.w(name) / 2, f - S, A.w(name) + 6 * S, 7 * S, 0.3);
     const els = [
+      under("counter", at.counter), under("cooler", at.cooler), under("couch-lavender", at.couch),
+      ...(at.armchair == null ? [] : [under("armchair", at.armchair)]),
+      ...(at.lamp == null ? [] : [shade(at.lamp + A.w("floorlamp") / 2, f - S, 18 * S, 5 * S)]),
+      ...(at.tree == null ? [] : [under("cattree", at.tree)]),
+      under("monstera", at.plantR), shade(at.plantL + A.w("fig") / 2, f - S, A.w("fig"), 6 * S),
       A.still("rug", g.coolerX + A.w("cooler") / 2 - A.w("rug") / 2, f + 10 * S),
       A.still("counter", at.counter, f),
       ...(pizzaHere ? [A.still("pizza-open", at.counter + 15 * S, f - 26 * S)] : []),
@@ -511,6 +542,65 @@ export default class Office extends View {
       A.still("pumpkin", at.plantL + 14 * S, f + 4 * S), A.still("pumpkin", at.plantR - 16 * S, f + 4 * S),
       A.still("pumpkin", at.couch - 22 * S, f + 4 * S));
     return els;
+  }
+
+  // The crew's mask in red neon over the couch, humming: it pulses, and lights the wall round it.
+  neon(g, winH) {
+    const S = g.S, couch = g.at.couch;
+    const top = 18 + winH + 6, bottom = g.floorY - A.h("couch-lavender") - 4;
+    const k = Math.min(3, Math.floor((bottom - top) / 17));
+    if (k < 2) return [];
+    const w = 34 * k, h = 17 * k;
+    const x = couch + A.w("couch-lavender") / 2 - w / 2, y = top + (bottom - top - h) / 2;
+    const pulse = { from: 0.7, to: 1, period: 2600, easing: "ease-in-out" };
+    return [
+      div().absolute().left(x - w * 0.35).top(y - h * 0.6).w(w * 1.7).h(h * 2.2).rounded_full().bg("#ff2a3a").opacity(0.06).loop("opacity", { from: 0.04, to: 0.08, period: 2600, easing: "ease-in-out" }),
+      div().absolute().left(x - w * 0.1).top(y - h * 0.2).w(w * 1.2).h(h * 1.4).rounded_full().bg("#ff2a3a").opacity(0.1).loop("opacity", { from: 0.06, to: 0.13, period: 2600, easing: "ease-in-out" }),
+      div().absolute().left(x).top(y).w(w).h(h).child(A.still("emblem-mask", 0, h, k)).loop("opacity", pulse),
+      div().absolute().left(x + w / 2 - S).top(y - 10).w(1).h(10).bg("#1a1216"),
+    ];
+  }
+
+  // Light through the windows, falling across the room: warm by day, moonlight by night,
+  // with a few motes of dust drifting in it.
+  windowLight(H, g, dark) {
+    const S = g.S, els = [];
+    const tint = dark ? ["#9ab8ff2a", "#9ab8ff00"] : ["#ffd98a3a", "#ffd98a00"];
+    for (const [n, w] of (this.windows ?? []).entries()) {
+      const drop = H - w.sill, lean = drop * 0.45;
+      els.push(div().absolute().left(w.x).top(w.sill).w(w.w + lean).h(drop)
+        .child(shape(0, 0, w.w + lean, drop, [[0.04, 0], [w.w / (w.w + lean) - 0.04, 0], [1, 1], [lean / (w.w + lean), 1]],
+          Background.linear_gradient(180, tint[0], tint[1]))));
+      for (let m = 0; m < 3; m++) {
+        const mx = w.x + 20 + ((n * 37 + m * 41) % (w.w - 20)), my = w.sill + 20 + m * 22;
+        els.push(div().absolute().left(mx).size(S).rounded_full().bg(dark ? "#cfe0ff" : "#fff3c4").opacity(0.5)
+          .loop("top", { from: my, to: my - 18, period: 7000 + m * 1700 + n * 500, easing: "ease-in-out" }));
+      }
+    }
+    return els;
+  }
+
+  // Light from the screens on the faces of whoever is working at the table.
+  screenGlow(g, byDesk, deskCount, o) {
+    const S = g.S, els = [];
+    for (let i = 0; i < deskCount; i++) {
+      const a = byDesk[i];
+      if (!a || a.status !== "working" || this.at[a.address]?.spot !== "desk") continue;
+      const seat = g.seatOf(i);
+      const faceY = seat.kind === "behind" ? g.table.top - 24 * S : g.floorY - 50 * S;
+      els.push(div().absolute().left(seat.x - 12 * S + (seat.kind === "behind" ? 0 : seat.face * 6 * S)).top(faceY - 10 * S).w(24 * S).h(20 * S).rounded_full().bg("#8fc0ff").opacity(o)
+        .loop("opacity", { from: o * 0.7, to: o, period: 1400 + (A.hashOf(a.address) % 600) }));
+    }
+    return els;
+  }
+
+  // Darker edges round the scene.
+  vignette(W, H) {
+    return [
+      gradient(0, 0, 70, H, 90, "#0a0709aa", "#0a070900"),
+      gradient(W - 70, 0, 70, H, 270, "#0a0709aa", "#0a070900"),
+      gradient(0, H - 24, W, 24, 0, "#0a070988", "#0a070900"),
+    ];
   }
 
   sign(W, g) {
@@ -545,6 +635,7 @@ export default class Office extends View {
     const { x, w, top } = g.table;
     const mid = x + w / 2;
     const els = [
+      shade(mid, f - S, w + 16 * S, 8 * S, 0.35),
       div().absolute().left(x + 2 * S).top(top).w(5 * S).h(f - top).bg("#2a170d"),
       div().absolute().left(x + w - 7 * S).top(top).w(5 * S).h(f - top).bg("#2a170d"),
       div().absolute().left(x + S).top(top + 5 * S).w(w - 2 * S).h(f - top - 9 * S).bg("#3e2416"),
@@ -619,6 +710,7 @@ export default class Office extends View {
     const mx = dx + A.DESK.monitor * S;
     const [sx, sy, sw, sh] = A.DESK.screen;
     return [
+      shade(dx + A.w("desk-wood-xl") / 2, f - S, A.w("desk-wood-xl") + 4 * S, 7 * S),
       A.still("chair-side-sky", x, f),
       A.still("desk-wood-xl", dx, f),
       A.still("monitor-white", mx, surf),
@@ -839,7 +931,9 @@ export default class Office extends View {
         else if (this.hovered === a.address) this.hovered = null;
         cx.notify();
       })
-      .children([body, ...sweat, ...(bubble ? [bubble] : [])]);
+      .children([
+        ...(napping ? [] : [shade((A.BOX_W / 2) * S, A.BOX_H * S - S, 22 * S, 5 * S, 0.32)]),
+        body, ...sweat, ...(bubble ? [bubble] : [])]);
   }
 
   // What they're working on, in a thought cloud over their head.
