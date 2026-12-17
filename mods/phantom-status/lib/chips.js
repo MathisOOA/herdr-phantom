@@ -77,3 +77,14 @@ export function planUsage(json, nowSec) {
   }
   return best;
 }
+
+const SOUND = { blocked: "permission", pending: "question" };
+
+/**
+ * The attention sounds to play: agents that just started needing the person, by why. `prev`
+ * maps address -> status as last seen (null on the first look, which plays nothing).
+ */
+export function alertsFor(prev, next) {
+  if (!prev) return [];
+  return next.filter((a) => SOUND[a.status] && prev[a.address] !== a.status).map((a) => ({ address: a.address, sound: SOUND[a.status] }));
+}

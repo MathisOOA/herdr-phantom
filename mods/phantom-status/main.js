@@ -1,9 +1,9 @@
 // Bottom chip bar: agents, model, branch, spend windows, context, stats, timer, actions.
 import { View, div, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, agents, terminals, focused, spaces, settings, shared, setShared, run, exec, appHome, checking, window } from "herdr";
+import { theme, agents, terminals, focused, spaces, settings, shared, setShared, run, exec, appHome, checking, window, playSound } from "herdr";
 import { slantChip, meter, DISPLAY_FONT } from "./kit/ui.js";
-import { agentCountLabel, withPending, ctxLabel, budgetMeter, elapsed, money, singleFlight, planUsage } from "./lib/chips.js";
+import { agentCountLabel, withPending, alertsFor, ctxLabel, budgetMeter, elapsed, money, singleFlight, planUsage } from "./lib/chips.js";
 import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor, reconcile } from "./lib/voice.js";
 
 const REFRESH_MS = 60000;
@@ -11,6 +11,10 @@ const TIMER_KEY = "phantom.timer";
 const SOURCE_URL = "https://app.asana.com";
 const VOICE_KEY = "phantom.voice";
 const VOICE_MSG_MS = 6000;
+// Herdr's own "blocked" sound is silence (settings.json sounds.blocked -> sounds/silence.mp3):
+// this bar plays one sound for a permission and another for a question instead. It waits a beat
+// so a question's label (set by Claude Code's hook) has landed before it picks.
+const ALERT_DELAY_MS = 500;
 // Written by ~/.claude/statusline-usage.sh, Claude Code's status line command.
 const PLAN_FILE = '"$HOME/.cache/claude-usage.json"';
 
@@ -107,11 +111,29 @@ export default class PhantomStatus extends View {
     });
   }
 
+  // Agents that just started needing the person: ring once each, by why.
+  alert(cx, all) {
+    const prev = this.seen ?? null;
+    this.seen = Object.fromEntries(all.map((a) => [a.address, a.status]));
+    this.ringing ??= new Set();
+    for (const { address } of alertsFor(prev, all)) {
+      if (this.ringing.has(address)) continue;
+      this.ringing.add(address);
+      cx.timer.after(ALERT_DELAY_MS, () => {
+        this.ringing.delete(address);
+        const a = withPending(agents(), terminals()).find((x) => x.address === address);
+        const sound = a?.status === "pending" ? "question" : a?.status === "blocked" ? "permission" : null;
+        if (sound && settings().sounds?.enabled !== false) playSound(`${appHome()}/mods/phantom-status/sounds/${sound}.mp3`);
+      });
+    }
+  }
+
   render(cx) {
     const t = theme();
     const f = focused();
     if (!checking() && (f?.cwd ?? null) !== this.cwd) this.refresh(cx);
     const all = withPending(agents(), terminals());
+    if (!checking()) this.alert(cx, all);
     const focusedAgent = all.find((a) => a.address === f?.agent) ?? null;
     const isClaude = (focusedAgent?.app ?? "").toLowerCase().includes("claude");
     const current = isClaude ? this.usage?.current ?? null : null;

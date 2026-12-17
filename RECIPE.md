@@ -45,7 +45,7 @@ Titles use a ransom-note cut-out style built from the Anton font.
 | Shared UI kit (cut-out, slant chips, meters, Anton) | `mods/phantom-kit/` (copied into each mod's `kit/` by `install.sh`) |
 | Targets | `mods/phantom-tasks/` (`sources/asana.js`, `lib/tasks.js`) |
 | Office strip | `mods/phantom-office/` (`main.js`, `art.js`, `decor.js`, `sprites.js`, `assets/`; copied from DustyPolk's Office, MIT, see its `LICENSE`) |
-| Status bar | `mods/phantom-status/` (`lib/voice.js` is the mic button's logic, `bin/voice.sh` does the recording) |
+| Status bar | `mods/phantom-status/` (`lib/voice.js` is the mic button's logic, `bin/voice.sh` does the recording; `sounds/` holds the attention sounds `tools/make-sounds.py` synthesises: point herdr's `settings.json` `sounds.blocked` at `mods/phantom-status/sounds/silence.mp3` so the bar plays one for a permission and another for a question) |
 | Heist report | `mods/phantom-stats/` (`bin/usage.mjs`, `lib/usage.js`) |
 
 ## Watch out

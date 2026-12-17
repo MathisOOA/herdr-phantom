@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentCountLabel, ctxLabel, budgetMeter, elapsed, money, planUsage, withPending } from "../mods/phantom-status/lib/chips.js";
+import { agentCountLabel, ctxLabel, budgetMeter, elapsed, money, planUsage, withPending, alertsFor } from "../mods/phantom-status/lib/chips.js";
 
 test("agentCountLabel", () => {
   assert.equal(agentCountLabel([{ status: "idle" }, { status: "working" }, { status: "idle" }]), "1 working · 2 idle");
@@ -70,4 +70,17 @@ test("withPending", () => {
 
 test("agentCountLabel counts pending after blocked", () => {
   assert.equal(agentCountLabel([{ status: "pending" }, { status: "blocked" }, { status: "idle" }]), "1 blocked · 1 pending · 1 idle");
+});
+
+test("alertsFor", () => {
+  const cases = [
+    { name: "a new permission", prev: { t1: "working" }, next: [{ address: "t1", status: "blocked" }], expected: [{ address: "t1", sound: "permission" }] },
+    { name: "a new question", prev: { t1: "working" }, next: [{ address: "t1", status: "pending" }], expected: [{ address: "t1", sound: "question" }] },
+    { name: "still blocked", prev: { t1: "blocked" }, next: [{ address: "t1", status: "blocked" }], expected: [] },
+    { name: "a permission becoming a question", prev: { t1: "blocked" }, next: [{ address: "t1", status: "pending" }], expected: [{ address: "t1", sound: "question" }] },
+    { name: "a new agent already asking", prev: {}, next: [{ address: "t2", status: "pending" }], expected: [{ address: "t2", sound: "question" }] },
+    { name: "first look: no previous statuses", prev: null, next: [{ address: "t1", status: "blocked" }], expected: [] },
+    { name: "done is herdr's", prev: { t1: "working" }, next: [{ address: "t1", status: "done" }], expected: [] },
+  ];
+  for (const c of cases) assert.deepEqual(alertsFor(c.prev, c.next), c.expected, c.name);
 });
