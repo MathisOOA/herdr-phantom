@@ -28,7 +28,7 @@ for m in "$SRC"/mods/phantom-*; do
   case "$(basename "$m")" in phantom-kit) continue;; esac
   mkdir -p "$m/kit/lib"
   cp "$SRC/mods/phantom-kit/ui.js" "$m/kit/ui.js"
-  cp "$SRC/mods/phantom-kit/lib/cutout.js" "$m/kit/lib/cutout.js"
+  cp "$SRC/mods/phantom-kit/lib/cutout.js" "$SRC/mods/phantom-kit/lib/music.js" "$m/kit/lib/"
 done
 
 echo "Installing into $DEST"

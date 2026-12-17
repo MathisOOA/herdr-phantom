@@ -1,26 +1,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseNowPlaying, musicLabel, MUSIC_SCRIPT } from "../mods/phantom-status/lib/music.js";
+import { parseNowPlaying, clock, coverFile, MUSIC_SCRIPT } from "../mods/phantom-kit/lib/music.js";
 
 test("parseNowPlaying reads what Spotify answers", () => {
   const cases = [
-    { name: "playing, French decimal comma", out: "playing\tHigh Pressure\tAtlus Sound Team\tPERSONA5 OST\t96653\t2,030999898911\n",
-      expected: { state: "playing", title: "High Pressure", artist: "Atlus Sound Team", album: "PERSONA5 OST", duration: 96.653, position: 2.031 } },
-    { name: "paused, decimal point", out: "paused\tSong\tArtist\tAlbum\t200000\t150.5",
-      expected: { state: "paused", title: "Song", artist: "Artist", album: "Album", duration: 200, position: 150.5 } },
+    { name: "playing, French decimal comma",
+      out: "playing\tHigh Pressure\tAtlus Sound Team\tPERSONA5 OST\t96653\t2,030999898911\tspotify:track:1DHm\thttps://i.scdn.co/image/ab67\n",
+      expected: { state: "playing", title: "High Pressure", artist: "Atlus Sound Team", album: "PERSONA5 OST", duration: 96.653, position: 2.031, id: "spotify:track:1DHm", cover: "https://i.scdn.co/image/ab67" } },
+    { name: "paused, decimal point, no artwork", out: "paused\tSong\tArtist\tAlbum\t200000\t150.5\tspotify:track:x\t",
+      expected: { state: "paused", title: "Song", artist: "Artist", album: "Album", duration: 200, position: 150.5, id: "spotify:track:x", cover: "" } },
     { name: "Spotify not running: nothing", out: "", expected: null },
-    { name: "stopped: nothing", out: "stopped\t\t\t\t0\t0", expected: null },
+    { name: "stopped: nothing", out: "stopped\t\t\t\t0\t0\t\t", expected: null },
   ];
   for (const c of cases) assert.deepEqual(parseNowPlaying(c.out), c.expected, c.name);
 });
 
-test("musicLabel: title · artist, cut to fit, and how far into the song", () => {
+test("clock: m:ss", () => {
+  const cases = [{ s: 0, expected: "0:00" }, { s: 61.9, expected: "1:01" }, { s: 3599, expected: "59:59" }, { s: NaN, expected: "0:00" }];
+  for (const c of cases) assert.equal(clock(c.s), c.expected, String(c.s));
+});
+
+test("coverFile: one safe file name per track", () => {
   const cases = [
-    { name: "short", now: { title: "Song", artist: "Band", duration: 200, position: 50 }, max: 40, expected: { text: "Song · Band", ratio: 0.25 } },
-    { name: "too long is cut", now: { title: "A very long song title indeed", artist: "Someone", duration: 100, position: 100 }, max: 20, expected: { text: "A very long song ti…", ratio: 1 } },
-    { name: "no artist", now: { title: "Song", artist: "", duration: 0, position: 0 }, max: 40, expected: { text: "Song", ratio: 0 } },
+    { id: "spotify:track:1DHmohOmdcn1YJKlTV4HHp", expected: "data/phantom-music/1DHmohOmdcn1YJKlTV4HHp.jpg" },
+    { id: "spotify:local:Some Artist:Song/..:12", expected: "data/phantom-music/spotify_local_Some_Artist_Song____12.jpg" },
   ];
-  for (const c of cases) assert.deepEqual(musicLabel(c.now, c.max), c.expected, c.name);
+  for (const c of cases) assert.equal(coverFile(c.id), c.expected, c.id);
 });
 
 test("the script never starts Spotify, only asks it if it is running", () => {

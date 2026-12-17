@@ -5,9 +5,10 @@ import { theme, agents, terminals, focused, spaces, settings, shared, setShared,
 import { slantChip, meter, DISPLAY_FONT } from "./kit/ui.js";
 import { agentCountLabel, withPending, alertsFor, ctxLabel, budgetMeter, elapsed, money, singleFlight, planUsage } from "./lib/chips.js";
 import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor, reconcile } from "./lib/voice.js";
-import { MUSIC_SCRIPT, parseNowPlaying, musicLabel } from "./lib/music.js";
+import { MUSIC_SCRIPT, parseNowPlaying, coverFile } from "./kit/lib/music.js";
 
-// What Spotify plays, shared with the hideout (its record player); polled every few seconds.
+// What Spotify plays, shared with the MUSIC panel and the hideout's record player; polled
+// here, since the status bar is always on screen.
 const MUSIC_KEY = "phantom.music";
 const MUSIC_MS = 3000;
 
@@ -52,32 +53,26 @@ export default class PhantomStatus extends View {
     });
     this.refresh(cx);
     cx.timer.every(REFRESH_MS, (cx) => { if (window()?.visible) this.refresh(cx); });
-    this.music = null;
     this.pollMusic(cx);
     cx.timer.every(MUSIC_MS, (cx) => { if (window()?.visible) this.pollMusic(cx); });
   }
 
-  // Ask the Spotify app what it plays (never starts it). Shared, so the hideout's record player follows.
+  // Ask the Spotify app what it plays (never starts it), fetch the cover once per track, share it.
   pollMusic(cx) {
     if (this.musicBusy) return;
     this.musicBusy = true;
-    cx.spawn(async (cx) => {
+    cx.spawn(async () => {
       let now = null;
       try { now = parseNowPlaying((await exec("osascript", ["-e", MUSIC_SCRIPT], { timeout: 4000 })).stdout); } catch { now = null; }
+      if (now?.cover && now.id && this.coverOf?.id !== now.id) {
+        const file = coverFile(now.id);
+        try {
+          await exec("sh", ["-c", 'mkdir -p "$(dirname "$1")" && [ -s "$1" ] || curl -sfL --max-time 8 -o "$1" "$2"', "sh", `${appHome()}/${file}`, now.cover], { timeout: 10000 });
+          this.coverOf = { id: now.id, file };
+        } catch { this.coverOf = null; }
+      }
       this.musicBusy = false;
-      const at = now ? { ...now, at: Date.now() } : null;
-      const was = this.music;
-      this.music = at;
-      if (JSON.stringify(was && { ...was, at: 0, position: 0 }) !== JSON.stringify(at && { ...at, at: 0, position: 0 })) setShared(MUSIC_KEY, at && { state: at.state, title: at.title, artist: at.artist, album: at.album });
-      cx.notify();
-    });
-  }
-
-  // Play/pause or skip, then look again right away.
-  musicDo(cx, verb) {
-    cx.spawn(async (cx) => {
-      try { await exec("osascript", ["-e", `if application "Spotify" is running then tell application "Spotify" to ${verb}`], { timeout: 4000 }); } catch {}
-      this.pollMusic(cx);
+      setShared(MUSIC_KEY, now && { ...now, at: Date.now(), coverFile: this.coverOf?.id === now.id ? this.coverOf.file : null });
     });
   }
 
@@ -202,19 +197,7 @@ export default class PhantomStatus extends View {
       .child(chip("st-7d", dim("7D"), meter(t, budgetMeter(s?.last7d.cost ?? 0, budgets.budget7d), 8), text(s ? money(s.last7d.cost) : "…")))
       .child(chip("st-30d", dim("30D"), text(s ? money(s.last30d.cost) : "…", t.done)))
       .child(chip("st-ctx", dim("CTX"), meter(t, ctx.ratio, 8), text(ctx.text)));
-    // Spotify: ♪ title · artist over a thin progress line; click to pause or play, ⏭ to skip.
-    const m = this.music;
-    const tune = m && musicLabel({ ...m, position: m.position + (m.state === "playing" ? (Date.now() - m.at) / 1000 : 0) }, 34);
-    const music = !m ? null : h_flex().gap(2).items_center()
-      .child(slanted("st-music", "#1a1a1a", t.foreground, [
-        div().text_size(13).text_color(m.state === "playing" ? t.accent : t.dim).child(m.state === "playing" ? "♪" : "❚❚"),
-        div().flex().flex_col().gap(2)
-          .child(div().max_w(220).truncate().text_size(12).text_color(m.state === "playing" ? t.foreground : t.dim).child(tune.text))
-          .child(div().w(Math.min(220, tune.text.length * 6.4)).h(2).bg("#333").child(div().h_full().w(Math.min(220, tune.text.length * 6.4) * tune.ratio).bg(t.accent))),
-      ]).cursor_pointer().on_click((_e, cx) => this.musicDo(cx, "playpause")))
-      .child(slanted("st-music-next", "#1a1a1a", t.dim, [div().text_size(11).child("⏭")]).cursor_pointer().on_click((_e, cx) => this.musicDo(cx, "next track")));
     const right = h_flex().flex_none().gap(6).items_center()
-      .when(!!music, (e) => e.child(music))
       .child(chip("st-plan", ring(t, plan.ratio), text(plan.text, plan.ratio >= 0.85 ? t.accent : t.foreground)))
       .child(slantChip(t, { id: "st-stats", label: "Stats", onClick: () => run("tab.new", { mod: "phantom-stats" }) }))
       .child(slantChip(t, {
@@ -228,6 +211,7 @@ export default class PhantomStatus extends View {
       .child(square("st-palette", "⌘", () => run("app.palette", {})))
       .child(square("st-files", "F", () => { run("layout.select", { stack: "panel-body", child: "files" }); run("layout.show", { id: "panel" }); }))
       .child(square("st-changes", "±", () => { run("layout.select", { stack: "panel-body", child: "changes" }); run("layout.show", { id: "panel" }); }))
+      .child(square("st-music", "♪", () => { run("layout.select", { stack: "panel-body", child: "music" }); run("layout.show", { id: "panel" }); }))
       .child(square("st-sessions", "S", () => { run("layout.select", { stack: "panel-body", child: "sessions" }); run("layout.show", { id: "panel" }); }))
       .child(square("st-source", "★", () => { exec("open", [SOURCE_URL]); }));
     return h_flex().id("phantom-status").size_full().px(10).gap(10).items_center().bg(t.chrome).text_color(t.foreground)

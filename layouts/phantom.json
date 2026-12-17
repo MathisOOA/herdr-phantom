@@ -432,6 +432,13 @@
                           "content": {
                             "mod": "phantom-sessions"
                           }
+                        },
+                        {
+                          "id": "music",
+                          "type": "block",
+                          "content": {
+                            "mod": "phantom-music"
+                          }
                         }
                       ]
                     }
