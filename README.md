@@ -1,9 +1,28 @@
 # Phantom Heist for Herdr
 
-A black-and-red heist layout for Herdr: your agents as chibi coworkers in a pixel-art office,
-your Asana tasks as targets, and your Claude Code spend in the status bar.
+A black-and-red heist layout for Herdr: your agents as a crew of masked chibi thieves in a
+pixel-art hideout, your sessions in a Claude Desktop-style panel, your Asana tasks as targets,
+and your Claude Code spend in the status bar. Drawn in our own way (red, black, white, torn
+paper); nothing is copied from any game.
 
-![Phantom Heist with the Hideout strip](preview.png)
+![The Hideout strip: the heist table, the safe open on the day's haul, the bar and the lounge](preview.png)
+
+## What you get
+
+- **The Hideout:** every agent is a thief in a domino mask round one heist table, typing on a laptop.
+  Working agents type; blocked ones raise a hand. Idle ones lay low and move on every 90 s or so: a drink
+  at the bar, a chat at the water cooler, a nap or their phone on the couch, playing with the cat, opening
+  the safe to look at the haul, or going through the gear locker. The safe opens on hover too, and fills
+  as agents finish. Three finishes in five minutes and a pizza lands on the coffee table.
+- **Alarms:** a question from an agent sets it off at once: it goes back to its desk, hand up, under a
+  rotating beacon, counted in NEED INTEL on the heist board, and the calling card on the wall flashes a
+  violet `?`. A permission prompt gets the same beacon and a red `!` (CORNERED comes before a question).
+- **Calling cards and ALL-OUT ATTACK!** slide across the strip when an agent finishes or gets stuck.
+- **SESSIONS** (the `S` button, bottom right): each space as a folder, its agents as sessions with their
+  state (working, blocked, asking, done, unread), the helpers they started nested under them. Click to go there.
+- **FILES and CHANGES** on the right, titled in the crew's ransom-note letters.
+- **TARGETS:** your Asana tasks in the sidebar, with due dates and a timer.
+- **Status bar:** agents, model, branch, 5-hour/7-day/30-day spend, context use, voice dictation.
 
 See [RECIPE.md](RECIPE.md) for everything it shows and does.
 
@@ -51,12 +70,30 @@ kept). Recording stops by itself after 120 s. The language is detected automatic
 In Herdr settings, add `"phantom": { "budget5h": 50, "budget7d": 400 }` (dollars) to show
 meters on the 5H and 7D chips.
 
+## Asking questions sets the alarm off
+
+The NEED INTEL state comes from a Claude Code hook that labels the terminal while a question is up
+(`hc label "$HC_TERMINAL_ID" claude.ask=1`; it does nothing outside Herdr). Copy it, then hook it up:
+
+```sh
+mkdir -p ~/.claude/hooks && cp hooks/herdr-ask.sh ~/.claude/hooks/
+```
+
+In `~/.claude/settings.json`, run `$HOME/.claude/hooks/herdr-ask.sh set` on `PreToolUse` with the matcher
+`AskUserQuestion`, and `$HOME/.claude/hooks/herdr-ask.sh clear` on `PostToolUse` (same matcher),
+`UserPromptSubmit` and `Stop`.
+
 ## Development
 
 ```sh
 npm test
 herdr-app check ~/.config/herdr-app/mods/phantom-office   # and the other mods
 ```
+
+The pixel art is made by scripts in `tools/` (PIL, 4x upscaled), each one named after what it draws:
+`thief-sprites.py` dresses the crew from the original sprites, `mirror-sprites.py` makes the left-facing
+loops, and the props have their own (`gear-locker.py`, `hideout-bar.py`, `coffee-table.py`, `alarm-beacon.py`,
+`cattree-colors.py`, ...). Run them on the original assets, never twice on the same files.
 
 ## Credits and license
 
@@ -65,6 +102,8 @@ herdr-app check ~/.config/herdr-app/mods/phantom-office   # and the other mods
   the coworkers and furniture are recoloured by `tools/thief-sprites.py` and `tools/hideout-props.py`, the
   room is redrawn, and the scene scales down to fit narrow strips. Its art was made with [PixelLab](https://pixellab.ai). Licence text:
   `mods/phantom-office/LICENSE`.
-- The rest of the layout (theme, sidebar, targets, status bar, report) is original.
+- `mods/phantom-files/` and `mods/phantom-changes/` are copies of Herdr's shipped `files` and `changes` mods
+  with only their titles restyled; refresh them from `~/.config/herdr-app/mods/` when Herdr updates them.
+- The rest of the layout (theme, sidebar, sessions, targets, status bar, report) is original.
 - [Anton](https://fonts.google.com/specimen/Anton) by Vernon Adams is under the SIL Open Font
   License 1.1, see `mods/phantom-kit/fonts/OFL.txt`.
