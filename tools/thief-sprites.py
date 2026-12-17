@@ -22,16 +22,21 @@ RAMPS = {  # coat, dark to light
     "leather": ["#1a0f0a", "#382116", "#583523", "#7f5134"],
     "forest": ["#0a1712", "#173025", "#284c3d", "#3c6c56"],
     "scarlet": ["#3d0610", "#8f0f1f", "#d01e2c", "#f2484f"],  # a fitted catsuit, brighter than the coats
+    "biker": ["#07070b", "#15141c", "#272635", "#46475c"],  # black riding leathers with a cold sheen
 }
-MASKS = {"white": "#f3efe6", "red": "#d01e2c", "gold": "#e6b52e", "black": "#17121a", "silver": "#b9c0cc"}
+MASKS = {"steel": "#9aa3b2", "white": "#f3efe6", "red": "#d01e2c", "gold": "#e6b52e", "black": "#17121a", "silver": "#b9c0cc"}
 GLOVE = ["#3a0408", "#7a0d16", "#b81a25", "#e2343c"]
 BLACK_GLOVE = ["#0b0b0b", "#17121a", "#241c28", "#382c3d"]
 EAR_INNER = "#f07a8c"
 OUTLINE = (23, 14, 18, 255)
 # The cat burglar: a catsuit instead of a coat, cat ears, black gloves and a tail.
 CATS = {"jazz"}
+# The rider: a black leather riding jacket with a silver zip and studded shoulders, studded
+# gloves, a steel visor for a mask, and no white collar.
+RIDERS = {"biscuit"}
+SILVER, SILVER_DARK, STEEL_SHINE = (214, 220, 230, 255), (120, 128, 142, 255), (236, 242, 250, 255)
 THIEVES = {  # who: (coat, mask)
-    "berry": ("crimson", "black"), "biscuit": ("black", "red"), "jazz": ("scarlet", "red"),
+    "berry": ("crimson", "black"), "biscuit": ("biker", "steel"), "jazz": ("scarlet", "red"),
     "kuma": ("crimson", "gold"), "mochi": ("navy", "red"), "plum": ("plum", "gold"),
     "pops": ("leather", "red"), "ribbit": ("forest", "gold"),
 }
@@ -163,7 +168,9 @@ def dress(small, who, cuts, coat_colors, anim=""):
     face = face_of(px, W, H, base, lash)
     cat = who in CATS
     keep_red = coat not in ("crimson", "scarlet")
-    gloves = BLACK_GLOVE if cat else GLOVE
+    rider = who in RIDERS
+    gloves = BLACK_GLOVE if cat or rider else GLOVE
+    glove_cells = set()
     hood = who in HOODS
     out = small.copy(); o = out.load()
     for y in range(H):
@@ -175,9 +182,10 @@ def dress(small, who, cuts, coat_colors, anim=""):
             skin = is_skin(rgb, base)
             if y > chin + 1 and skin:
                 o[x, y] = (*hexrgb(gloves[min(3, ramp_index(lum(rgb), [70, 120, 175]))]), 255)
+                glove_cells.add((x, y))
             elif not skin and (y > chin or (hood and rgb in coat_colors)):
                 if cat and lum(rgb) > 200 and y > chin + 2: continue  # the mug stays white
-                if not cat and y in (chin + 1, chin + 2) and lum(rgb) > 200: o[x, y] = (250, 248, 242, 255)  # collar
+                if not cat and not rider and y in (chin + 1, chin + 2) and lum(rgb) > 200: o[x, y] = (250, 248, 242, 255)  # collar
                 else: o[x, y] = (*ramp[ramp_index(lum(rgb), cuts)], 255)
     if face and eyes:
         x0, y0, x1, y1, cells = face
@@ -191,6 +199,11 @@ def dress(small, who, cuts, coat_colors, anim=""):
             for x in (x0 - 1, x1 + 1):
                 if top < y < bot and 0 <= x < W and px[x, y][3] >= 128 and is_outline(px[x, y][:3]):
                     o[x, y] = (*shade, 255)
+        if rider:  # a glint along the visor's top edge
+            for x in range(x0 + 2, x1 - 1, 3):
+                if (x, top) in cells: o[x, top] = STEEL_SHINE
+    if rider and face:
+        rider_trim(o, px, W, H, chin, (face[0] + face[2]) // 2, glove_cells, base)
     if cat:
         cat_ears(o, W, H, head_top(small), m)
         cat_tail(o, W, H, chin, back_left=anim in ("type", "walk", "drink"))
@@ -237,6 +250,26 @@ def cat_tail(o, W, H, chin, back_left):
         for nx, ny in ((x + 1, y), (x - 1, y), (x, y - 1), (x, y + 1)):
             if 0 <= nx < W and 0 <= ny < H and (nx, ny) not in drawn and o[nx, ny][3] < 128:
                 o[nx, ny] = OUTLINE
+
+def rider_trim(o, px, W, H, chin, mid, glove_cells, base):
+    """The riding jacket's silver zip down the middle, studs along each shoulder, and a stud
+    on the knuckles of each glove."""
+    body = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and not is_outline(o[x, y][:3]) \
+        and (x, y) not in glove_cells and not is_skin(px[x, y][:3], base)
+    for y in range(chin + 2, min(H, chin + 11)):
+        if body(mid, y): o[mid, y] = SILVER if y < chin + 10 else SILVER_DARK
+    row = chin + 3
+    xs = [x for x in range(W) if body(x, row)]
+    if len(xs) > 8:
+        for x in (xs[0] + 1, xs[0] + 3, xs[-1] - 1, xs[-1] - 3):
+            o[x, row] = SILVER
+    # each glove's top row gets a stud in its middle
+    tops = {}
+    for x, y in glove_cells:
+        k = x // 4
+        if k not in tops or y < tops[k][1]: tops[k] = (x, y)
+    for x, y in tops.values():
+        if (x, y) in glove_cells: o[x, y] = SILVER
 
 def body_palette(small, who):
     """Clothes colours: what the still wears below the chin. Used to recolour hoods too."""
