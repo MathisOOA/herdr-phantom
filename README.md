@@ -10,6 +10,9 @@ paper); nothing is copied from any game.
 ## What you get
 
 - **The Hideout:** every agent is a thief in a domino mask round one heist table, typing on a laptop.
+  **The room is sized to the crew:** the table has at least five seats and gets a chair longer for each agent
+  past that, the room widens with it, and when the strip runs out of width the whole scene scales down to fit,
+  so everyone always has a seat.
   Working agents type; blocked ones raise a hand. Idle ones lay low and move on every 90 s or so: a drink
   at the bar, a chat at the water cooler, a nap or their phone on the couch, playing with the cat, opening
   the safe to look at the haul, or going through the gear locker. The safe opens on hover too, and fills

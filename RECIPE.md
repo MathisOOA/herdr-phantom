@@ -22,22 +22,29 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   **No desks: the crew works round one heist table** (red runner, the plans, a candle). One thief sits at each end,
   side-on, typing in a chair; everyone else sits behind it facing the room, in one of the crew's cat-eared office chairs
   turned to face the room, whose back, ears and armrests show over the table (and round them), over a laptop seen from the back (its top edge glows blue, red or green with their
-  status). There are always three chairs behind, so the table has at least 5 seats; it grows with the crew.
-  Round it, activity corners: a gear locker against the back wall just left of the heist table (the floor leaves it room), WHO ARE THEY? over it (open doors, spare masks, a coil of rope, a grappling hook, a crowbar, a flashlight and a lockpick roll, a duffel bag at its foot; `tools/gear-locker.py`), the safe by the door (hover it: it opens on the day's haul), the café counter and the water cooler,
-  then the lounge (couch, lamp, cat tree). The extras (umbrellas, lamp, cat tree) go first on a narrow
+  status). There are always three chairs behind, so the table has at least 5 seats; **the room is sized to the crew**: each
+  agent past five adds a chair behind (`tableLength` in `table.js`), the room widens with the table, and when the strip is
+  too narrow the whole scene steps down in scale by halves (`fitScale` in `fit.js`, never below 2) rather than drop a seat.
+  Round it, activity corners: a gear locker against the back wall just left of the heist table (the floor leaves it room), WHO ARE THEY? over it with a front page (THE DAILY LEDGER, PHANTOM THIEVES) pinned down to its right (open doors, spare masks, a coil of rope, a grappling hook, a crowbar, a flashlight and a lockpick roll, a duffel bag at its foot; `tools/gear-locker.py`), the safe by the door (hover it: it opens on the day's haul), the café counter and the water cooler,
+  then the lounge (couch, a coffee table, lamp, cat tree). The record player on the bar gives off notes only while Spotify
+  plays, and shows the song on hover. The extras (umbrellas, lamp, cat tree) go first on a narrow
   strip; after that the scene shrinks rather than drop the gear locker or the safe.
   Behaviour is upstream's: working agents type; idle ones walk to the water cooler and nap on the couch after 10
   minutes; a blocked agent waves with a "!" bubble (alarm after 5 minutes); a finished one jumps in confetti.
   Sub-agents are tiny animals in neckties, remote agents join on a video-call screen, and a cat roams.
   Full behaviour: github.com/DustyPolk/herdr-office RECIPE.md.
-- **Work area:** the terminal pane with a 2 px red focus ring, and Files/Changes/Sessions on the right.
+- **Work area:** the terminal pane with a 2 px red focus ring, and Files/Changes/Sessions/Music on the right.
 - **SESSIONS (the `S` button, bottom right):** Claude Desktop's sidebar in the hideout's colours. Each space is a
   folder, its agents the sessions in it, with their state on the right (spinner, red cross when blocked, violet ? when
   asking you a question, green check when done, a blue dot until you look) and a branch mark off the main branch; the
   helpers they started nest under them. Click to go there; chevrons fold; + on a folder starts a new Claude session.
+- **MUSIC (the `♪` button, bottom right):** what the Spotify app on this Mac plays: the cover in a black frame on a red
+  offset, the title, artist and album, a time line, and previous / play-pause / next. The status bar polls Spotify every
+  3 s through AppleScript (only if it is running; no account, no token) and shares the song as `phantom.music`; covers are
+  fetched once per track into `data/phantom-music/`. The helpers live in `mods/phantom-kit/lib/music.js`.
 - **Status bar (44 px):** chips for agents, model, branch, 5-hour, 7-day and 30-day spend,
   and context use; then Stats, the task timer, and red buttons for voice dictation (`●`), the palette, Files,
-  Changes, Sessions and opening the task in Asana.
+  Changes, Music (`♪`), Sessions and opening the task in Asana.
 - **HEIST REPORT (palette: "Phantom: heist report", or the Stats chip):** a tab with your Claude Code spend over 30
   days, the most expensive days, how you work, and a per-model and per-project table.
 
