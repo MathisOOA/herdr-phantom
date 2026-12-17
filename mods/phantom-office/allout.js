@@ -3,9 +3,12 @@
 
 import { div } from "gpui-kit";
 import { slab, RED, INK } from "./cards.js";
+import * as A from "./art.js";
 
 const ROW = 4;
 const FONT = "Anton";
+
+const emblemK = (H) => Math.max(2, Math.min(6, Math.floor(H * 0.38 / 17)));
 
 /** `count`: how many agents are done. Covers the whole strip; draws no click targets. */
 export function allOutLayer(W, H, count) {
@@ -29,6 +32,9 @@ export function allOutLayer(W, H, count) {
     ...sil,
     title(3, INK),
     title(0, "#ffffff"),
+    // the crew's emblem, big, on the black half
+    div().absolute().left(Math.round(W * 0.52)).top(Math.round(H * 0.5)).w(34 * emblemK(H)).h(17 * emblemK(H))
+      .child(A.still("emblem-mask", 0, 17 * emblemK(H), emblemK(H))),
     div().absolute().right(14).top(8).text_size(11).text_color("#ffffff").child(`${count} / ${count} DONE`),
   ];
 }
