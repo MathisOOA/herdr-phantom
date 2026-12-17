@@ -19,6 +19,7 @@ import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js"
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
 import { stolen, plateDots } from "./lib/targets.js";
 import { withPending, boardKey } from "./pending.js";
+import { addLoot, lootToday, lootPile } from "./lib/loot.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
@@ -119,6 +120,13 @@ function loadNumber(key) {
 function saveNumber(key, n) {
   try { localStorage.setItem(key, String(n)); } catch {}
 }
+function loadJson(key) {
+  try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
+}
+function saveJson(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch {}
+}
+const dayOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export default class Office extends View {
   init(_props, cx) {
@@ -153,6 +161,7 @@ export default class Office extends View {
     this.cat = { goal: "sit", desk: null, since: Date.now() };
     this.now = new Date();
     this.incident = loadNumber("office.incident") ?? Date.now();
+    this.loot = loadJson("office.loot");
     saveNumber("office.incident", this.incident);
     cx.timer.every(30000, (cx) => { this.now = new Date(); cx.notify(); });
     cx.timer.every(9000, (cx) => { if (this.wanderCat()) cx.notify(); });
@@ -241,7 +250,11 @@ export default class Office extends View {
       else this.idleSince[a.address] ??= changed[a.tab] ?? now;
       if (a.status !== "blocked") delete this.blockedSince[a.address];
       else this.blockedSince[a.address] ??= was === "blocked" || !was ? (changed[a.tab] ?? now) : now;
-      if (this.started && a.status === "done" && was && was !== "done") this.finishes.push(now);
+      if (this.started && a.status === "done" && was && was !== "done") {
+        this.finishes.push(now);
+        this.loot = addLoot(this.loot, dayOf(new Date(now)), 1);
+        saveJson("office.loot", this.loot);
+      }
       this.seen[a.address] = { status: a.status, who: this.who[a.address], name: String(this.who[a.address] ?? a.space_name ?? "").toUpperCase(), title: a.title || a.tab_name || a.space_name || "" };
     }
     const live = new Set(list.map((a) => a.address));
@@ -459,7 +472,10 @@ export default class Office extends View {
     const hour = this.now.getHours();
     const dark = lightsDown(hour);
     const when = season(this.now);
-    const alarmed = here.filter((a) => a.status === "blocked" && now - (this.blockedSince[a.address] ?? now) > ALARM_AFTER);
+    // Blocked on a question (pending) is told apart from blocked on a permission.
+    this.asking = new Set(withPending(here, all).filter((a) => a.status === "pending").map((a) => a.address));
+    const alarmed = here.filter((a) => a.status === "blocked" && !this.asking.has(a.address) && now - (this.blockedSince[a.address] ?? now) > ALARM_AFTER);
+    const cornered = here.filter((a) => a.status === "blocked" && !this.asking.has(a.address));
     const people = here.map((a) => {
       const p = place[a.address];
       const start = this.started ? g.door : null;
@@ -484,6 +500,7 @@ export default class Office extends View {
       ...ends.map((s) => A.still(`${chairOf(s.i)}${s.face < 0 ? "-l" : ""}`, s.chairX, g.floorY)),
       ...people.filter((p) => p.seated && p.kind !== "behind").map((p) => p.el),
       ...this.heistTable(g, when),
+      ...this.lootPile(g),
       ...ends.filter((s) => sitting.has(s.i)).map((s) => A.still(`${chairOf(s.i)}-front${s.face < 0 ? "-l" : ""}`, s.chairX, g.floorY)),
       ...Array.from({ length: deskCount }, (_, i) => {
         const a = byDesk[i];
@@ -508,7 +525,9 @@ export default class Office extends View {
         this.kitty(g, cx),
         ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
         ...this.vignette(W, H),
-        ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address])) : []),
+        ...this.spotlights(H, g, here),
+        ...(alarmed.length ? D.alarm(W, H, g.tableSpot(this.desk[alarmed[0].address]))
+          : cornered.length ? this.beacon(W, H, g, cornered[0]) : []),
         ...this.gatherBubble(),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
         ...(list.length ? [] : [this.sign(W, g)]),
@@ -744,6 +763,71 @@ export default class Office extends View {
       A.still(when === "winter" ? "t-snowglobe" : "t-candle", mid - 22 * S, top + S),
     );
     return els;
+  }
+
+  // A violet spotlight from the ceiling on whoever is waiting on an answer from you.
+  spotlights(H, g, here) {
+    const S = g.S, els = [];
+    for (const a of here) {
+      if (!this.asking?.has(a.address)) continue;
+      const at = this.at[a.address];
+      if (!at) continue;
+      const top = 0, foot = at.y, wTop = 10 * S, wBot = 44 * S;
+      els.push(shape(at.x - wBot / 2, top, wBot, foot - top, [[0.5 - wTop / wBot / 2, 0], [0.5 + wTop / wBot / 2, 0], [1, 1], [0, 1]],
+        Background.linear_gradient(180, "#b07cff10", "#b07cff55")).loop("opacity", { from: 0.75, to: 1, period: 1800, easing: "ease-in-out" }));
+      els.push(div().absolute().left(at.x - wBot / 2).top(foot - 4 * S).w(wBot).h(8 * S).rounded_full().bg("#b07cff").opacity(0.3));
+    }
+    return els;
+  }
+
+  // While someone is cornered (blocked on a permission): a red beacon on the ceiling over
+  // them, its beam sweeping the room. After a while it becomes the full alarm.
+  beacon(W, H, g, a) {
+    const S = g.S;
+    const x = g.tableSpot(this.desk[a.address] ?? 0);
+    return [
+      div().absolute().left(0).top(0).w(W).h(H).bg("#ff2a2a").loop("opacity", { from: 0, to: 0.05, period: 1100, easing: "ease-in-out" }),
+      div().absolute().top(-H * 0.2).w(Math.min(260, W / 3)).h(H * 1.4).rounded_full().bg("#ff3a3a").opacity(0.1)
+        .loop("left", { from: -Math.min(260, W / 3), to: W, period: 2400, easing: "ease-in-out" }),
+      div().absolute().left(x - 6 * S).top(0).w(12 * S).h(4 * S).rounded_b(4 * S).bg("#ff3b4e").border_1().border_color("#1a1216")
+        .loop("opacity", { from: 0.5, to: 1, period: 550 }),
+    ];
+  }
+
+  // The day's haul, heaped in front of the heist table: a sack, a case, a gold bar or a gem for
+  // each job done today, and a tag with the rest once the heap is full. Gone at midnight.
+  lootPile(g) {
+    const S = g.S * 1.5;
+    const count = lootToday(this.loot, dayOf(this.now));
+    if (!count) return [];
+    const pile = lootPile(count);
+    const x0 = g.table.x + g.table.w / 2 - 16 * S, base = g.floorY + g.S;
+    const els = pile.items.map(({ kind, row, col }) => {
+      const x = x0 + col * 8 * S + row * 4 * S, y = base - (row + 1) * 6 * S;
+      return this.lootItem(kind, x, y, S);
+    });
+    els.unshift(div().absolute().left(x0 - 2 * S).top(base - 3 * S).w(36 * S).h(5 * S).rounded_full().bg("#000000").opacity(0.3));
+    if (pile.extra) els.push(div().absolute().left(x0 + 34 * S).top(base - 12 * S).px(3).rounded(3).bg("#121014dd")
+      .border_1().border_color("#d4a72c").text_size(9).font_bold().text_color("#f0c040").child(`+${pile.extra}`));
+    return els;
+  }
+
+  lootItem(kind, x, y, S) {
+    const at = div().absolute().left(x).top(y).w(8 * S).h(6 * S);
+    if (kind === "bag") return at
+      .child(div().absolute().left(S).top(S).w(6 * S).h(5 * S).rounded(2 * S).bg("#8a6a3a").border_1().border_color("#2a1a0c"))
+      .child(div().absolute().left(3 * S).top(0).w(2 * S).h(2 * S).bg("#5a4022"))
+      .child(div().absolute().left(3 * S).top(3 * S).w(2 * S).h(2 * S).rounded_full().bg("#f0c040"));
+    if (kind === "case") return at
+      .child(div().absolute().left(3 * S).top(0).w(2 * S).h(S).border_1().border_color("#2a1a0c"))
+      .child(div().absolute().left(0).top(S).w(8 * S).h(5 * S).rounded(S).bg("#d4a72c").border_1().border_color("#5a3c0c"))
+      .child(div().absolute().left(S).top(3 * S).w(6 * S).h(S / 2).bg("#8a6418"));
+    if (kind === "gem") return at
+      .child(div().absolute().left(2 * S).top(S).w(4 * S).h(4 * S).rounded(S).bg("#5ad0f0").border_1().border_color("#1a4a6a"))
+      .child(div().absolute().left(3 * S).top(2 * S).size(S).bg("#e8fbff"));
+    return at
+      .child(div().absolute().left(0).top(2 * S).w(8 * S).h(4 * S).bg("#e0a820").border_1().border_color("#6a4a0c"))
+      .child(div().absolute().left(S).top(2 * S).w(6 * S).h(S).bg("#fff0a0"));
   }
 
   // What's at seat i: a laptop (seen from behind for the back row, side-on at the ends), a mug,
@@ -1009,6 +1093,7 @@ export default class Office extends View {
     else if (at.spot === "pizza") bubble = this.bubble(top, "#e8604f").frames(rotate(PIZZA_CHAT, pal % PIZZA_CHAT.length), 1800 + (pal % 900));
     else if (at.spot === "cooler") bubble = this.bubble(top, "#5b4a5e").frames(rotate(CHAT, pal % CHAT.length), 2200 + (pal % 1500));
     else if (napping) bubble = this.bubble(top, "#8b78d6").frames(["z", "zZ", "zZz", "zZ"], 900);
+    else if (this.asking?.has(a.address)) bubble = this.bubble(top, "#7c4ddb").child("?").loop("opacity", { from: 0.6, to: 1, period: 900 });
     else if (alarmed) bubble = this.bubble(top, "#e05252").child("HELP!!").loop("opacity", { from: 0.5, to: 1, period: 400 });
     else if (st === "blocked") bubble = this.bubble(top, "#e05252").child("!").loop("opacity", { from: 0.5, to: 1, period: 700 });
     else if (st === "done") bubble = this.bubble(top - 4 * S, "#2f9a50").child("✓");
