@@ -23,6 +23,8 @@ paper); nothing is copied from any game.
 - **FILES and CHANGES** on the right, titled in the crew's ransom-note letters.
 - **TARGETS:** your Asana tasks in the sidebar, with due dates and a timer.
 - **Status bar:** agents, model, branch, 5-hour/7-day/30-day spend, context use, voice dictation.
+- **Music:** what the Spotify app on this Mac plays, as a chip in the status bar (click to pause, `⏭` to skip);
+  the hideout's record player gives off notes only while it plays, and shows the song on hover. No account needed.
 
 See [RECIPE.md](RECIPE.md) for everything it shows and does.
 

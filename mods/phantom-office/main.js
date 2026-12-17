@@ -629,6 +629,7 @@ export default class Office extends View {
         ...(list.length ? [] : [this.sign(W, g)]),
         ...(this.allout ? allOutLayer(W, H, this.allout.count) : []),
         ...this.haul(g),
+        ...this.nowPlaying(),
         ...cardLayer(this.cards, W),
       ]);
   }
@@ -704,10 +705,10 @@ export default class Office extends View {
       const clipX = Math.round(gearX + gearW / 2 - 38);
       this.clipsAt.push(clipX + 36);
       els.push(this.clipping(clipX, 30, CLIPPINGS[0]));
-      // pinned down and to its right, the front page about the crew, and a scrap under it
+      // pinned down and to its right, the front page about the crew
       let after = clipX + 76;
       if (clipX + 66 + 92 <= cardX - 16) {
-        els.push(this.frontPage(clipX + 66, 44), this.scrap(clipX + 84, 110));
+        els.push(this.frontPage(clipX + 66, 44));
         after = clipX + 66 + 92;
       }
       // and in what's left before the card, the star's portrait, the video wall or a picture
@@ -759,10 +760,10 @@ export default class Office extends View {
         if (k % 2 === 0) this.clipsAt.push(gap);
         els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
           : D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
-      // the WHO ARE THEY? clipping gets the front page and its scrap pinned down to its right,
+      // the WHO ARE THEY? clipping gets the front page pinned down to its right,
       // when nothing on the wall is in the way
       if (k === 0 && !busy.some(([a, b]) => gap + 122 > a && gap + 30 < b) && gap + 122 < W - 8) {
-        els.push(this.frontPage(gap + 30, 44), this.scrap(gap + 48, 110));
+        els.push(this.frontPage(gap + 30, 44));
         busy.push([gap + 30, gap + 122]);
       }
       k++;
@@ -913,19 +914,6 @@ export default class Office extends View {
             .child(div().relative().w(30).h(15).child(A.still("emblem-mask", 0, 15, 15 / 17))))
           .child(div().flex().flex_col().gap(3).pt(1).children(lines(5, 42)))))
       .child(div().absolute().left(40).top(-3).size(6).rounded_full().bg("#d01e2c"));
-  }
-
-  // A small scrap pinned under the front page: a calling card found at the scene.
-  scrap(x, y) {
-    const lines = (n, w) => Array.from({ length: n }, (_, k) => div().h(2).w(k === n - 1 ? w * 0.5 : w).bg("#8a8378"));
-    return div().absolute().left(x).top(y).w(56).h(36)
-      .child(div().absolute().left(2).top(2).w(54).h(34).bg("#00000044"))
-      .child(div().absolute().left(0).top(0).w(54).h(34).bg("#e6dec9").p(3).flex().flex_col().gap(2).overflow_hidden()
-        .child(div().text_size(5).font_bold().text_color("#121014").whitespace_nowrap().child("CARD LEFT AT SCENE"))
-        .child(div().flex().gap(3)
-          .child(div().w(14).h(10).bg("#d01e2c").border_1().border_color("#121014"))
-          .child(div().flex().flex_col().gap(2).children(lines(3, 28)))))
-      .child(div().absolute().left(24).top(-3).size(5).rounded_full().bg("#d01e2c"));
   }
 
   // A chair behind the table, facing the room: the crew's cat-eared office chair seen from the
@@ -1130,15 +1118,33 @@ export default class Office extends View {
   }
 
   // The bar over the kitchen counter: a dark shelf of bottles catching the light, and a record
-  // player at its end, notes drifting up while it plays.
+  // player at its end. Notes drift up off it while Spotify plays (the status bar shares what);
+  // hovering it shows the song.
   bar(g) {
-    // the notes rising off the record player on the back-bar (tools/hideout-bar.py draws it)
+    // the record player on the back-bar (tools/hideout-bar.py draws it)
     const S = g.S * BAR_SCALE, f = g.floorY;
     const rx = g.at.counter + 37 * S, ry = f - 62 * S;
-    return ["♪", "♫", "♪"].map((note, k) => div().absolute().left(rx + (2 + k * 4) * S).text_size(9).font_bold()
+    this.recordBox = { x: rx - 4 * S, y: ry - 2 * S, w: 18 * S };
+    const music = shared("phantom.music");
+    const hover = div().id("record-player").absolute().left(rx - 4 * S).top(ry - 2 * S).w(18 * S).h(12 * S).cursor_pointer()
+      .on_hover((hov, cx) => { this.recordHover = hov; cx.notify(); });
+    if (music?.state !== "playing") return [hover];
+    return [hover, ...["♪", "♫", "♪"].map((note, k) => div().absolute().left(rx + (2 + k * 4) * S).text_size(9).font_bold()
       .text_color(k === 1 ? "#ff8a9a" : "#f4f1ea").child(note)
       .loop("top", { from: ry - 4 * S, to: ry - 16 * S, period: 2600 + k * 700, easing: "ease-out" })
-      .loop("opacity", { from: 0.9, to: 0, period: 2600 + k * 700, easing: "ease-out" }));
+      .loop("opacity", { from: 0.9, to: 0, period: 2600 + k * 700, easing: "ease-out" }))];
+  }
+
+  // Hovering the record player: what's on, on a small card over it.
+  nowPlaying() {
+    const b = this.recordBox, m = shared("phantom.music");
+    if (!this.recordHover || !b) return [];
+    const w = 200, x = Math.max(6, b.x + b.w / 2 - w / 2), y = Math.max(4, b.y - 58);
+    return [div().absolute().left(x).top(y).w(w).rounded(4).bg("#121014").border_2().border_color("#d01e2c").shadow_lg().p(7)
+      .flex().flex_col().gap(1)
+      .child(div().text_size(8).font_bold().text_color("#d01e2c").child(!m ? "NO MUSIC" : m.state === "playing" ? "NOW PLAYING ♪" : "PAUSED"))
+      .child(div().text_size(10).font_bold().text_color("#f4f1ea").truncate().child(m?.title || "Spotify is off"))
+      .child(div().text_size(9).text_color("#b8ae9c").truncate().child(m ? [m.artist, m.album].filter(Boolean).join(" · ") : "play something in Spotify"))];
   }
 
   // Steam curling up from something hot: a few soft puffs rising and fading, out of step.
