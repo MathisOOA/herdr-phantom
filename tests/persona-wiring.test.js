@@ -27,3 +27,34 @@ test("published targets carry no url, token or notes", () => {
   const call = s.slice(at, s.indexOf(";", at));
   for (const bad of ["url", "token", "notes"]) assert.equal(call.includes(bad), false, bad);
 });
+
+const office = () => process.env.OFFICE_MAIN_SRC ? readFileSync(process.env.OFFICE_MAIN_SRC, "utf8") : src("phantom-office/main.js");
+
+test("office wires calling cards: events module, own cx timers, no setTimeout", () => {
+  const s = office();
+  assert.match(s, /from "\.\/lib\/events\.js"/);
+  assert.match(s, /from "\.\/cards\.js"/);
+  assert.match(s, /cardsFor\(prevSeen, this\.seen, this\.started\)/, "cards only react once started");
+  assert.match(s, /cx\.timer\.after\(CARD_MS/);
+  assert.equal(s.includes("setTimeout"), false);
+  assert.equal(/this\.cx\b/.test(s), false, "never keeps a cx");
+});
+
+test("office sounds go through the throttle and honour phantom.sounds", () => {
+  const s = office();
+  assert.match(s, /soundFor\(cards, this\.lastSound, now\)/);
+  assert.match(s, /settings\(\)\?\.phantom\?\.sounds !== false/);
+});
+
+test("office announces stolen tasks from a baseline, not the first list", () => {
+  const s = office();
+  assert.match(s, /this\.targetsSeen !== undefined/);
+  assert.match(s, /stolen\(this\.targetsSeen, list\)/);
+});
+
+test("card layer is drawn last and carries no click handlers", () => {
+  const s = office();
+  assert.ok(s.indexOf("...cardLayer(this.cards, W)") > s.indexOf("...(list.length ? [] : [this.sign(W, g)])"));
+  const c = src("phantom-office/cards.js");
+  assert.equal(/on_click|on_mouse|\.id\(/.test(c), false);
+});
