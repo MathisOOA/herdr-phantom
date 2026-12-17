@@ -19,6 +19,12 @@ SIZE["bar-counter"] = [60, 66];
 for (const k of [0, 1, 2]) SIZE[`laptop-back-${k}`] = [22, 15];
 SIZE["laptop-side"] = [20, 16];
 SIZE["laptop-side-l"] = [20, 16];
+// The loot and the safe's inside (made by tools/loot-sprites.py).
+SIZE["loot-gold"] = [14, 8];
+SIZE["loot-coins"] = [14, 12];
+SIZE["loot-gem"] = [11, 10];
+SIZE["loot-bag"] = [12, 12];
+SIZE["safe-inside"] = [20, 22];
 
 // Typing facing left, for the heist table's right end: the same loop flipped, so the point
 // between the feet moves to the other side of the picture.

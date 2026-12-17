@@ -1006,9 +1006,8 @@ export default class Office extends View {
     if (open) {
       els.push(
         div().absolute().left(dx).top(dy).w(dw).h(dh).bg("#120e0c").border_1().border_color("#0a0709"),
-        div().absolute().left(dx + 2 * S).top(dy + dh - 7 * S).w(dw - 4 * S).h(3 * S).bg("#e0a820").border_1().border_color("#6a4a0c"),
-        div().absolute().left(dx + 4 * S).top(dy + dh - 11 * S).w(dw - 8 * S).h(3 * S).bg("#f0c040").border_1().border_color("#6a4a0c"),
-        div().absolute().left(dx).top(dy).w(dw).h(dh).bg("#ffd060").opacity(0.18).loop("opacity", { from: 0.1, to: 0.3, period: 500 }),
+        A.still("safe-inside", dx, dy + dh, S), // 20x22 sprite px: the door opening, exactly
+        div().absolute().left(dx).top(dy).w(dw).h(dh).bg("#ffd060").opacity(0.12).loop("opacity", { from: 0.05, to: 0.22, period: 600 }),
         // the door, swung out towards the room
         div().absolute().left(dx - 5 * S).top(dy - S).w(5 * S).h(dh + 2 * S).bg("#4a4e5c").border_1().border_color("#15161c"),
         div().absolute().left(dx - 4 * S).top(dy + dh / 2 - 2 * S).w(2 * S).h(4 * S).rounded(S).bg("#c9ccd4"),
@@ -1050,22 +1049,9 @@ export default class Office extends View {
       .loop("opacity", { from: 0.75, to: 0, period: 2200 + k * 500 + (seed % 400), easing: "ease-out" }));
   }
 
+  // A piece of loot, standing on `y` (its bottom), its left at `x`, drawn at scale `S`.
   lootItem(kind, x, y, S) {
-    const at = div().absolute().left(x).top(y).w(8 * S).h(6 * S);
-    if (kind === "bag") return at
-      .child(div().absolute().left(S).top(S).w(6 * S).h(5 * S).rounded(2 * S).bg("#8a6a3a").border_1().border_color("#2a1a0c"))
-      .child(div().absolute().left(3 * S).top(0).w(2 * S).h(2 * S).bg("#5a4022"))
-      .child(div().absolute().left(3 * S).top(3 * S).w(2 * S).h(2 * S).rounded_full().bg("#f0c040"));
-    if (kind === "case") return at
-      .child(div().absolute().left(3 * S).top(0).w(2 * S).h(S).border_1().border_color("#2a1a0c"))
-      .child(div().absolute().left(0).top(S).w(8 * S).h(5 * S).rounded(S).bg("#d4a72c").border_1().border_color("#5a3c0c"))
-      .child(div().absolute().left(S).top(3 * S).w(6 * S).h(S / 2).bg("#8a6418"));
-    if (kind === "gem") return at
-      .child(div().absolute().left(2 * S).top(S).w(4 * S).h(4 * S).rounded(S).bg("#5ad0f0").border_1().border_color("#1a4a6a"))
-      .child(div().absolute().left(3 * S).top(2 * S).size(S).bg("#e8fbff"));
-    return at
-      .child(div().absolute().left(0).top(2 * S).w(8 * S).h(4 * S).bg("#e0a820").border_1().border_color("#6a4a0c"))
-      .child(div().absolute().left(S).top(2 * S).w(6 * S).h(S).bg("#fff0a0"));
+    return A.still(`loot-${kind}`, x, y, S);
   }
 
   // What's at seat i: a laptop (seen from behind for the back row, side-on at the ends), a mug,
@@ -1125,10 +1111,10 @@ export default class Office extends View {
     if (!this.safeHover || !b) return [];
     const S = g.S;
     const count = lootToday(this.loot, dayOf(this.now));
-    const k = 1.8, cw = 190, ch = count ? 128 : 54;
+    const cw = Math.max(190, Math.round(4 * 15 * S * 1.2 + 70)), ch = count ? 134 : 54;
     const x = Math.max(6, b.x + b.w / 2 - cw / 2), y = Math.max(4, b.y - ch - 8);
     const els = [
-      div().absolute().left(x).top(y).w(cw).h(ch).rounded(4).bg("#121014f2").border_2().border_color("#d01e2c").shadow_lg().p(8)
+      div().absolute().left(x).top(y).w(cw).h(ch).rounded(4).bg("#121014").border_2().border_color("#d01e2c").shadow_lg().p(8)
         .flex().flex_col().gap(2)
         .child(div().text_size(9).font_bold().text_color("#d01e2c").child("TODAY'S HAUL"))
         .child(div().text_size(13).font_bold().text_color("#f0c040")
@@ -1136,10 +1122,14 @@ export default class Office extends View {
       div().absolute().left(b.x + b.w / 2 - 4).top(y + ch).size(8).bg("#d01e2c"),
     ];
     if (count) {
+      // the pile, a pyramid: rows of 4, 3 and 2, each half a piece in from the one below
       const pile = lootPile(count);
-      const x0 = x + 14, base = y + ch - 8;
-      els.push(...pile.items.map(({ kind, row, col }) => this.lootItem(kind, x0 + col * 8 * S * k + row * 4 * S * k, base - (row + 1) * 6 * S * k, S * k)));
-      if (pile.extra) els.push(div().absolute().left(x0 + 5 * 8 * S * k + 6).top(base - 22).px(4).rounded(3).border_1().border_color("#d4a72c")
+      const s = S * 1.2, cell = 15 * s, rise = 11 * s;
+      const x0 = x + 12, base = y + ch - 6;
+      // each piece centred in its cell, so the rows line up whatever its size
+      els.push(...pile.items.map(({ kind, row, col }) => this.lootItem(kind,
+        x0 + col * cell + row * cell / 2 + (cell - A.w(`loot-${kind}`) / A.S * s) / 2, base - row * rise, s)));
+      if (pile.extra) els.push(div().absolute().left(x0 + 4 * cell + 8).top(base - 22).px(4).rounded(3).border_1().border_color("#d4a72c")
         .text_size(11).font_bold().text_color("#f0c040").child(`+${pile.extra}`));
     }
     return els;

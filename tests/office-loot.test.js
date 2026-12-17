@@ -32,7 +32,7 @@ test("lootPile", () => {
     assert.deepEqual({ items: pile.items.length, extra: pile.extra }, c.expected, c.name);
   }
   const kinds = new Set(lootPile(MAX_PILE).items.map((it) => it.kind));
-  assert.ok(kinds.size > 1, "the pile mixes bags, cases and gold");
+  assert.ok(kinds.size > 1, "the pile mixes bags, coins, gold and gems");
   const pile = lootPile(MAX_PILE).items;
   for (const it of pile.slice(1)) assert.ok(it.row >= 0 && it.col >= 0, "every item has a place");
 });

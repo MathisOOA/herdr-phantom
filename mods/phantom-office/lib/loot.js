@@ -1,7 +1,7 @@
 // The day's haul: one piece of loot per job done, piled on the heist table, gone at midnight.
 
 export const MAX_PILE = 9;
-const KINDS = ["bag", "case", "gold", "bag", "gem", "case", "gold", "bag", "case"];
+const KINDS = ["bag", "coins", "gold", "bag", "gem", "coins", "gold", "bag", "coins"];
 
 /** The haul after `n` more jobs on `day` (YYYY-MM-DD). A new day starts from nothing. */
 export function addLoot(loot, day, n) {

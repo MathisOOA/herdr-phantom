@@ -81,3 +81,8 @@ test("the crew's laptops exist, from behind and side-on", () => {
   const fixture = { names: ["laptop-back-0", "laptop-back-1", "laptop-back-2", "laptop-side", "laptop-side-l"] };
   for (const name of fixture.names) assert.ok(existsSync(asset(name, "png")), `missing ${name}.png`);
 });
+
+test("the loot and the safe's inside exist", () => {
+  const fixture = { names: ["loot-gold", "loot-coins", "loot-gem", "loot-bag", "safe-inside"] };
+  for (const name of fixture.names) assert.ok(existsSync(asset(name, "png")), `missing ${name}.png`);
+});
