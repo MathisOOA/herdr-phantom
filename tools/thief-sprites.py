@@ -74,9 +74,11 @@ LOCKED = {("pops", "nap")}
 # EYES' rows from there, so it covers the eyes in every frame, open or shut.
 MASK_TOP = {
     # Kuma's new fringe (tools/kuma-fighter.py) shows skin on her forehead that passes for lashes:
-    # she looks down to type, and turns her head walking and sipping.
-    ("kuma", "type"): [21] * 6,
-    ("kuma", "walk"): [19, 17, 18, 19, 20, 19, 18, 19],
+    # she looks down to type, and turns her head walking and sipping. Her eyes sit low in a short
+    # face, so asleep the mask rides up over the bare forehead rather than down onto her cheeks.
+    ("kuma", "type"): [20] * 6,
+    ("kuma", "nap"): [18, 18, 18, 18, 16, 18, 18, 18],
+    ("kuma", "walk"): [19, 17, 18, 19, 19, 18, 18, 19],  # she blinks in 4 and 5: the mask holds still
     ("kuma", "drink"): [20, 18, 17, 18, 20, 20, 20],
     ("berry", ""): [19],
     ("berry", "type"): [19] * 6,
