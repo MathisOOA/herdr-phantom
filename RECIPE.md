@@ -8,12 +8,14 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   project, grouped by the board's columns (In progress, To do, Blocked, Review), with filter
   chips, due dates in red when overdue, and a timer button on each card.
 - **The Hideout (top strip, 250 px, resizable 170 to 520):** DustyPolk's Office scene, turned into a thieves'
-  hideout: an attic over a back-alley café, with rafters, dark plaster and bare brick, warm string lights, red
+  hideout: an attic over a back-alley café, with rafters, near-black striped wallpaper and a red-trimmed black wainscot, newspaper clippings about the crew pinned up, warm string lights, red
   curtains and windows onto the city across the alley (lit windows, a flickering neon sign). Every agent is a chibi
   thief in a domino mask, a long coat in their own colour (crimson, black, navy, plum, leather, forest; hoods
-  included) and red gloves. The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (on the
-  job, stolen, cornered, laying low), the crew's calling card stuck to the wall with a dagger (a red domino mask between ransom-note letters, "YOUR
-  BUGS ARE OURS"; a CAUGHT! stamp flashes on it while an agent is blocked), and a WANTED poster of the busiest agent.
+  included) and red gloves. Jazz is the crew's cat burglar instead: a fitted scarlet catsuit, the red mask, cat ears dark
+  like the hair with a pink inside, black gloves and a curled tail (`CATS` in `tools/thief-sprites.py`). The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (on the
+  job, stolen, cornered, laying low), the crew's calling card stuck to the wall with a dagger over a red card (red pixel corners, the crew's emblem, a red
+  pixel-art masquerade mask (`tools/emblem.py`), between ransom-note letters, "YOUR BUGS ARE OURS"; a CAUGHT! stamp
+  flashes in its corner while an agent is blocked), and a WANTED poster of the busiest agent.
   The windows keep evening hours: dusk by day, deep night with stars after 9 pm. Name plates are black with a red edge.
   **No desks: the crew works round one heist table** (red runner, the plans, a candle). One thief sits at each end,
   side-on, typing in a chair; everyone else sits behind it facing the room, in one of the crew's cat-eared office chairs

@@ -18,6 +18,7 @@ import { boardPlate } from "./board.js";
 import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
 import { stolen, plateDots } from "./lib/targets.js";
+import { withPending } from "./pending.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
@@ -42,6 +43,8 @@ const PICTURES = [["pic-boat", "THE GETAWAY"], ["pic-cat"], ["pic-rocket", "NO T
 // What fills the wall either side of the room when the strip is wide, in this order.
 const WALL_FURNITURE = ["bookshelf", "fishtank", "claw", "vending", "fridge", "arcade", "lemontree", "printer", "snackcart", "coatrack", "armchair", "globe", "bonsai", "teatable", "catbox", "palm"];
 const HANGING = ["hang-ivy", "hang-pink"];
+// Headlines on the newspaper clippings pinned between things on the wall.
+const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
 const COURIER = "courier";
 // Boxes, in sprite px: how far above the floor a desk's box reaches, and an intern's box.
 const DESK_TOP = 96;
@@ -492,25 +495,20 @@ export default class Office extends View {
   room(W, H, g, s, list, all, now, when) {
     const { P, S, wallBottom, zoneX } = g;
     const rail = wallBottom - 9 * P;
-    // The hideout: an attic over a back-alley café. Dark plaster with the brick showing
-    // through, rafters and posts, wood panelling, a worn plank floor.
+    // The hideout: an attic over a back-alley café, done up in the crew's colours to match
+    // the calling card: near-black striped wallpaper, newspaper clippings about the crew pinned
+    // up between the windows and boards, a black wainscot with a red moulding.
     const els = [
-      div().absolute().left(0).top(rail).w(W).h(9 * P).bg("#3a2418"),
-      div().absolute().left(0).top(rail - 4).w(W).h(4).bg("#5a3822"),
-      div().absolute().left(0).top(wallBottom - 4).w(W).h(4).bg("#1e110a"),
+      div().absolute().left(0).top(rail).w(W).h(9 * P).bg("#120e11"),
+      div().absolute().left(0).top(rail - 4).w(W).h(4).bg("#8e1a28"),
+      div().absolute().left(0).top(rail - 4).w(W).h(1).bg("#d01e2c"),
+      div().absolute().left(0).top(wallBottom - 4).w(W).h(4).bg("#0a0709"),
       div().absolute().left(0).top(wallBottom).w(W).h(H - wallBottom).bg("#4a2f22"),
     ];
-    for (const [bx, by, bw, bh] of [[0.07, 18, 150, 54], [0.42, 30, 120, 42], [0.78, 14, 170, 60]]) {
-      const left = Math.round(bx * W);
-      if (by + bh > rail - 8) continue;
-      els.push(div().absolute().left(left).top(by).w(bw).h(bh).bg("#1c1012").rounded(6));
-      for (let r = 0, y = by + 2; y + 9 <= by + bh - 2; r++, y += 10)
-        for (let x = left + 3 + (r % 2) * 11; x + 20 <= left + bw - 3; x += 23)
-          els.push(div().absolute().left(x).top(y).w(20).h(8).bg(r % 3 ? "#5c2a24" : "#6b3328"));
-    }
-    els.push(div().absolute().left(0).top(0).w(W).h(9).bg("#3e2416"), div().absolute().left(0).top(9).w(W).h(2).bg("#1e110a"));
-    for (let x = 140; x < W; x += 420) els.push(div().absolute().left(x).top(0).w(10).h(rail).bg("#3e2416"), div().absolute().left(x + 10).top(0).w(2).h(rail).bg("#1e110a"));
-    for (let x = 14; x < W; x += 28) els.push(div().absolute().left(x).top(rail + 4).w(1).h(9 * P - 10).bg("#2a170d"));
+    for (let x = 0; x < W; x += 26) els.push(div().absolute().left(x).top(0).w(11).h(rail - 4).bg("#211a1f"));
+    els.push(div().absolute().left(0).top(0).w(W).h(9).bg("#241611"), div().absolute().left(0).top(9).w(W).h(2).bg("#0a0709"));
+    for (let x = 140; x < W; x += 420) els.push(div().absolute().left(x).top(0).w(10).h(rail - 4).bg("#241611"), div().absolute().left(x + 10).top(0).w(2).h(rail - 4).bg("#0a0709"));
+    for (let x = 14; x < W; x += 28) els.push(div().absolute().left(x).top(rail + 4).w(1).h(9 * P - 10).bg("#231a1f"));
     for (let y = wallBottom + 12; y < H; y += 14) els.push(div().absolute().left(0).top(y).w(W).h(1).bg("#3a2419"));
     for (let i = 0, y = wallBottom; y < H; i++, y += 14)
       for (let x = (i % 2) * 60 + 20; x < W; x += 120) els.push(div().absolute().left(x).top(y).w(1).h(13).bg("#3a2419"));
@@ -563,7 +561,8 @@ export default class Office extends View {
       } else els.push(D.windowPane(x, 18, 120, winH, s, weather, windows++));
       const gap = x + 170;
       if (!busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end)
-        els.push(D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
+        els.push(k % 2 === 0 ? this.clipping(gap - 36, 30, CLIPPINGS[(k / 2) % CLIPPINGS.length])
+          : D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
       k++;
       // Past the room's right edge the wall packs tight again.
       x = x + 220 > g.end - 60 ? Math.max(x + 136, g.end + 12) : x + 220;
@@ -571,17 +570,19 @@ export default class Office extends View {
     els.push(D.door(g.doorX, g.wallBase, now < (this.doorUntil ?? 0)));
     if (g.at.umbrellas != null) els.push(D.against("umbrellas", g.at.umbrellas, base));
     els.push(D.clock(clockX, 16, clock(this.now)));
-    const count = (st) => list.filter((a) => a.status === st).length;
+    const board = withPending(list, all);
+    const count = (st) => board.filter((a) => a.status === st).length;
     const napping = list.filter((a) => this.at[a.address]?.spot === "couch").length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
     els.push(D.whiteboard(zoneX, 14, [
-      ["#1d4f9a", `ON THE JOB  ${count("working")}`],
-      ["#1f7a3e", `STOLEN      ${count("done")}`],
-      ["#c0141f", `CORNERED    ${count("blocked")}`],
-      ["#5a4a5c", `LAYING LOW  ${count("idle") - napping}`],
-      ["#5a2c6b", `ASLEEP      ${napping}`, napping > 0],
-      ["#a0521e", `ROOKIES     ${interns}`, interns > 0],
-      ["#c0141f", "PIZZA!!", Boolean(this.party)],
+      ["#f0b43c", "ON THE JOB", count("working")],
+      ["#7fc28a", "STOLEN", count("done")],
+      ["#ff3b4e", "CORNERED", count("blocked")],
+      ["#c79bff", "NEED INTEL", count("pending"), count("pending") > 0],
+      ["#9a8e96", "LAYING LOW", count("idle") - napping],
+      ["#8fa8ff", "ASLEEP", napping, napping > 0],
+      ["#ff9a5c", "ROOKIES", interns, interns > 0],
+      ["#ff3b4e", "PIZZA!!", undefined, Boolean(this.party)],
     ]));
     if (board) els.push(boardPlate(board.rect, board.tones, board.total, board.titles, this.boardHover, (h, cx) => { this.boardHover = h; cx.notify(); }));
     // A robot vacuum doing laps along the baseboard.
@@ -622,6 +623,19 @@ export default class Office extends View {
   }
 
   // The chair at a desk.
+  // Newspaper clippings about the crew, pinned to the wall: a cut-out headline over a column
+  // of print, a smaller scrap tucked behind, a red pin.
+  clipping(x, y, headline) {
+    const lines = (n, w) => Array.from({ length: n }, (_, k) => div().h(2).w(k === n - 1 ? w * 0.6 : w).bg("#8a8378"));
+    return div().absolute().left(x).top(y).w(76).h(54)
+      .child(div().absolute().left(34).top(9).w(40).h(38).bg("#d9d1bf").p(4).flex().flex_col().gap(3).children(lines(6, 32)))
+      .child(div().absolute().left(0).top(0).w(62).h(46).bg("#efe8d8").shadow_sm().p(4).flex().flex_col().gap(2).overflow_hidden()
+        .child(div().text_size(7).font_bold().text_color("#121014").whitespace_nowrap().child(headline))
+        .child(div().h(1).w(54).bg("#121014"))
+        .children(lines(5, 54)))
+      .child(div().absolute().left(28).top(-3).size(6).rounded_full().bg("#d01e2c"));
+  }
+
   // A chair behind the table, facing the room: the crew's cat-eared office chair seen from the
   // front, set back so the table hides its seat and base; the back and ears show over the table.
   chairBack(s, g, k) {
@@ -691,7 +705,8 @@ export default class Office extends View {
       els.push(A.still(mugOf(a), mugX, top + S));
       if (branch && s.kind === "behind") els.push(this.sticky(branch, s.x - 12 * S, top + 18 * S));
       const plate = this.plate(a);
-      els.push(plate.absolute().left(s.x - 30 * S).top(g.floorY + 6).max_w(62 * S));
+      const pw = s.kind === "behind" ? 38 * S : 62 * S;
+      els.push(plate.absolute().left(s.x - pw / 2).top(g.floorY + 6).max_w(pw));
       if (st === "done" && !away) {
         const box = div().absolute().left(s.x - 24 * S).top(g.floorY - DESK_TOP * S).w(48 * S).h(DESK_TOP * S + 28);
         els.push(box.children([this.ding(18 * S, (DESK_TOP - 70) * S), ...this.confetti(a.address, DESK_TOP * S)]));

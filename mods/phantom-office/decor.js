@@ -117,41 +117,77 @@ export function clock(x, y, text) {
       .text_size(S >= 3 ? 11 : 8).font_bold().text_color(INK).child(text));
 }
 
-// The heist board: cork, pinned index cards, and red string between the pins.
+// Rows are [colour, label, count, shown]: a black board in a red frame, like the calling card,
+// each row a dark strip with a coloured tab, the label in chalk white and the count in its colour.
 export function whiteboard(x, y, rows) {
-  const shown = rows.filter(([, , show]) => show !== false);
+  const shown = rows.filter(([, , , show]) => show !== false);
+  const row = ([color, label, count], k) => div().h(13).flex().items_center().gap(4).pr(5)
+    .bg(k % 2 ? "#1c161b" : "#231b21")
+    .child(div().w(3).h_full().bg(color))
+    .child(div().flex_1().text_color("#efe8d8").child(label))
+    .when(count !== undefined, (el) => el.child(div().min_w(16).text_color(color).text_right().child(String(count))));
   return div().absolute().left(x).top(y).w(156)
-    .child(div().w(156).p(6).pt(9).bg("#8a5a36").border_3().border_color("#3e2414").rounded(3)
-      .flex().flex_col().gap(1).text_size(10).font_bold()
-      .child(div().text_size(8).text_color("#fff3d6").child("THE HEIST BOARD"))
-      .children(shown.map(([color, text], k) => div().px(4).bg(k % 2 ? "#fff8e8" : "#f3e6c8").text_color(color).child(text))))
-    .child(div().absolute().left(12).top(4).size(6).rounded_full().bg("#e02a3a"))
-    .child(div().absolute().left(138).top(4).size(6).rounded_full().bg("#e02a3a"))
-    .child(div().absolute().left(15).top(6).w(126).h(1).bg("#e02a3a"));
+    .child(div().absolute().left(4).top(4).w(156).h_full().bg("#8e1a28"))
+    .child(div().relative().w(156).p(5).pt(8).bg("#121014").border_2().border_color("#d01e2c").shadow_lg()
+      .flex().flex_col().gap(1).text_size(9).font_bold()
+      .child(div().flex().items_center().gap(4).pb(2)
+        .child(div().size(6).bg("#d01e2c"))
+        .child(div().text_size(8).text_color("#d01e2c").child("THE HEIST BOARD"))
+        .child(div().flex_1().h(1).bg("#d01e2c66")))
+      .children(shown.map(row)))
+    .child(div().absolute().left(74).top(-3).size(7).rounded_full().bg("#d4a72c"))
+    .child(div().absolute().left(76).top(-1).size(2).rounded_full().bg("#fff3c4"));
 }
 
-// The crew's calling card, stuck to the wall with a dagger: a red domino mask between two
-// lines of ransom-note letters. While someone is blocked a CAUGHT! stamp flashes across it.
+// The crew's calling card, stuck to the wall with a dagger over a red card behind it: red
+// corners, and the crew's emblem between two lines of ransom-note letters.
+// While someone is blocked a CAUGHT! stamp flashes across it.
 const CARD_THEME = { accent: "#d01e2c" };
+const CARD_RED = "#d01e2c";
+const CARD_INK = "#121014";
+
+// A pixel staircase triangle filling one corner of a w-by-w square.
+function corner(w, steps, flip) {
+  const st = w / steps;
+  return Array.from({ length: steps }, (_, k) => {
+    const len = w - k * st;
+    const el = div().absolute().h(st).w(len).bg(CARD_RED);
+    return flip ? el.right(0).bottom(k * st) : el.left(0).top(k * st);
+  });
+}
+
+// The crew's emblem: a red masquerade mask in pixel art, two screen px per sprite px.
+function domino() {
+  return div().relative().w(68).h(34).flex_none().child(A.still("emblem-mask", 0, 34, 2));
+}
+
 export function callingCard(x, y, h, caught) {
   const ch = Math.min(h, 100);
-  const mask = div().relative().w(44).h(15).flex_none()
-    .child(div().absolute().left(0).top(4).size(6).bg("#d01e2c"))
-    .child(div().absolute().left(38).top(4).size(6).bg("#d01e2c"))
-    .child(div().absolute().left(4).top(0).w(36).h(15).rounded(7).bg("#d01e2c")
-      .child(div().absolute().left(5).top(4).w(11).h(6).rounded_full().bg("#121014"))
-      .child(div().absolute().left(20).top(4).w(11).h(6).rounded_full().bg("#121014")));
-  return div().absolute().left(x).top(y).w(118).h(ch + 8)
-    .child(div().absolute().left(0).top(8).w(118).h(ch).bg("#121014").border_2().border_color("#d01e2c")
-      .flex().flex_col().items_center().justify_around().py(3)
-      .child(cutout(CARD_THEME, "YOUR BUGS", ch < 70 ? 9 : 11))
-      .child(mask)
-      .child(cutout(CARD_THEME, "ARE OURS", ch < 70 ? 9 : 11)))
-    .child(div().absolute().left(57).top(-8).w(4).h(10).rounded(1).bg("#5a0f1b"))
-    .child(div().absolute().left(51).top(2).w(16).h(3).rounded(1).bg("#d4a72c"))
-    .child(div().absolute().left(57).top(5).w(4).h(12).bg("#c9ccd4"))
-    .when(caught, (el) => el.child(div().absolute().left(16).top(8 + ch / 2 - 13).px(6).py(1).rounded(3).bg("#121014cc")
-      .border_2().border_color("#ff3b4e").text_size(16).font_bold().text_color("#ff3b4e").child("CAUGHT!")
+  const small = ch < 76;
+  const W = 124;
+  const card = div().absolute().left(0).top(8).w(W).h(ch).bg(CARD_INK).shadow_lg().overflow_hidden()
+    .children(corner(22, 6, false)).children(corner(22, 6, true))
+    .child(div().absolute().left(3).top(3).w(W - 6).h(ch - 6).border_1().border_color("#f4f1ea55"))
+    .child(div().absolute().left(0).top(0).size_full().flex().flex_col().items_center().justify_center().gap(0)
+      .child(cutout(CARD_THEME, "YOUR BUGS", small ? 9 : 11))
+      .child(domino())
+      .child(cutout(CARD_THEME, "ARE OURS", small ? 9 : 11)));
+  const dagger = [
+    div().absolute().left(W / 2 - 3).top(-9).size(6).rounded_full().bg("#d4a72c"),
+    div().absolute().left(W / 2 - 2).top(-4).w(4).h(9).bg("#3a0a10"),
+    div().absolute().left(W / 2 - 2).top(-2).w(4).h(1).bg("#8e1a28"),
+    div().absolute().left(W / 2 - 2).top(1).w(4).h(1).bg("#8e1a28"),
+    div().absolute().left(W / 2 - 9).top(5).w(18).h(3).rounded(1).bg("#d4a72c"),
+    div().absolute().left(W / 2 - 2).top(8).w(4).h(12).bg("#c9ccd4"),
+    div().absolute().left(W / 2 - 2).top(8).w(1).h(12).bg("#ffffff"),
+    div().absolute().left(W / 2 - 1).top(20).w(2).h(2).bg("#c9ccd4"),
+  ];
+  return div().absolute().left(x).top(y).w(W + 6).h(ch + 14)
+    .child(div().absolute().left(5).top(12).w(W).h(ch).bg("#8e1a28"))
+    .child(card)
+    .children(dagger)
+    .when(caught, (el) => el.child(div().absolute().left(W - 66).top(ch - 8).px(4).rounded(2).bg("#121014ee")
+      .border_2().border_color("#ff3b4e").text_size(12).font_bold().text_color("#ff3b4e").child("CAUGHT!")
       .loop("opacity", { from: 0.35, to: 1, period: 600 })));
 }
 

@@ -21,11 +21,17 @@ RAMPS = {  # coat, dark to light
     "plum": ["#1b0d22", "#381b45", "#5a2c6b", "#814597"],
     "leather": ["#1a0f0a", "#382116", "#583523", "#7f5134"],
     "forest": ["#0a1712", "#173025", "#284c3d", "#3c6c56"],
+    "scarlet": ["#3d0610", "#8f0f1f", "#d01e2c", "#f2484f"],  # a fitted catsuit, brighter than the coats
 }
 MASKS = {"white": "#f3efe6", "red": "#d01e2c", "gold": "#e6b52e", "black": "#17121a", "silver": "#b9c0cc"}
 GLOVE = ["#3a0408", "#7a0d16", "#b81a25", "#e2343c"]
+BLACK_GLOVE = ["#0b0b0b", "#17121a", "#241c28", "#382c3d"]
+EAR_INNER = "#f07a8c"
+OUTLINE = (23, 14, 18, 255)
+# The cat burglar: a catsuit instead of a coat, cat ears, black gloves and a tail.
+CATS = {"jazz"}
 THIEVES = {  # who: (coat, mask)
-    "berry": ("crimson", "black"), "biscuit": ("black", "red"), "jazz": ("black", "white"),
+    "berry": ("crimson", "black"), "biscuit": ("black", "red"), "jazz": ("scarlet", "red"),
     "kuma": ("crimson", "gold"), "mochi": ("navy", "red"), "plum": ("plum", "gold"),
     "pops": ("leather", "red"), "ribbit": ("forest", "gold"),
 }
@@ -37,6 +43,9 @@ EYES = {"berry": (19, 23), "biscuit": (18, 21), "jazz": (17, 20), "kuma": (17, 2
 CHIN = {"berry": 28, "biscuit": 26, "jazz": 26, "kuma": 25, "mochi": 24, "plum": 24, "pops": 27, "ribbit": 24}
 # Animations whose face sits lower (or higher) than the still's, in sprite px.
 NUDGE = {("pops", "cheer"): 1}
+# Animations whose brows sit close to the eyes (the head tips back to drink): there the lowest dark
+# run near the eyes is the eye line, and the mask is centred on it.
+EYES_LOWEST = {("jazz", "drink")}
 HOODS = {"kuma", "mochi", "ribbit"}  # their hood is part of the outfit, so it changes colour too
 
 hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
@@ -121,13 +130,17 @@ def head_top(small, mid_only=True):
     cols = range(int(W * 0.35), int(W * 0.65) + 1) if mid_only else range(W)
     return next(y for y in range(H) if any(px[x, y][3] >= 128 for x in cols))
 
-def lash_row(px, base, W, H, want, reach=3):
+def lash_row(px, base, W, H, want, reach=3, lowest=False):
     import re
     found = []
     for y in range(max(0, want - reach), min(H, want + reach + 1)):
         row = "".join(" " if px[x, y][3] < 128 else "s" if is_skin(px[x, y][:3], base)
                       else "#" if lum(px[x, y][:3]) < 60 else "o" for x in range(W))
         if re.search(r"s#{3,}s", row): found.append(y)
+    if lowest and found:
+        y = max(found)
+        while y - 1 in found: y -= 1
+        return y - 1  # one row above the eye line, so the band covers it
     return min(found, key=lambda y: (abs(y - want), y)) if found else want
 
 def ramp_index(l, cuts):
@@ -145,10 +158,12 @@ def dress(small, who, cuts, coat_colors, anim=""):
     # The lashes are a dark run with skin on both sides: lock the mask onto them when
     # they are near where the still says the eyes are, since faces bob inside a frame.
     want = top_of_head + EYES[who][0]
-    lash = lash_row(px, base, W, H, want)
+    lash = lash_row(px, base, W, H, want, lowest=(who, anim.removesuffix("-l")) in EYES_LOWEST)
     eyes = (lash, lash + EYES[who][1] - EYES[who][0])
     face = face_of(px, W, H, base, lash)
-    keep_red = coat != "crimson"
+    cat = who in CATS
+    keep_red = coat not in ("crimson", "scarlet")
+    gloves = BLACK_GLOVE if cat else GLOVE
     hood = who in HOODS
     out = small.copy(); o = out.load()
     for y in range(H):
@@ -159,9 +174,10 @@ def dress(small, who, cuts, coat_colors, anim=""):
             if is_outline(rgb) or (keep_red and is_red(rgb)): continue
             skin = is_skin(rgb, base)
             if y > chin + 1 and skin:
-                o[x, y] = (*hexrgb(GLOVE[min(3, ramp_index(lum(rgb), [70, 120, 175]))]), 255)
+                o[x, y] = (*hexrgb(gloves[min(3, ramp_index(lum(rgb), [70, 120, 175]))]), 255)
             elif not skin and (y > chin or (hood and rgb in coat_colors)):
-                if y in (chin + 1, chin + 2) and lum(rgb) > 200: o[x, y] = (250, 248, 242, 255)  # collar
+                if cat and lum(rgb) > 200 and y > chin + 2: continue  # the mug stays white
+                if not cat and y in (chin + 1, chin + 2) and lum(rgb) > 200: o[x, y] = (250, 248, 242, 255)  # collar
                 else: o[x, y] = (*ramp[ramp_index(lum(rgb), cuts)], 255)
     if face and eyes:
         x0, y0, x1, y1, cells = face
@@ -175,7 +191,52 @@ def dress(small, who, cuts, coat_colors, anim=""):
             for x in (x0 - 1, x1 + 1):
                 if top < y < bot and 0 <= x < W and px[x, y][3] >= 128 and is_outline(px[x, y][:3]):
                     o[x, y] = (*shade, 255)
+    if cat:
+        cat_ears(o, W, H, head_top(small), m)
+        cat_tail(o, W, H, chin, back_left=anim in ("type", "walk", "drink"))
     return out
+
+EAR = [".O.......",  # the left ear, dark like the hair: O outline, K ear, H its lit edge, P pink inside
+       "OOO......",
+       "OKHO.....",
+       "OKPHO....",
+       "OKPPHO...",
+       "OKPPPKO..",
+       "OKKKKKKO."]
+
+def cat_ears(o, W, H, top, m):
+    """Two pointed ears rising from the hair at the head's top corners, dark with a pink inside."""
+    base = min(H - 1, top + 5)  # the ear's last rows sit in the hair
+    xs = [x for x in range(W) if o[x, base][3] >= 128]
+    if len(xs) < 12: return
+    l, r = xs[0], xs[-1]
+    paint = {"O": OUTLINE, "R": (*m, 255), "P": (*hexrgb(EAR_INNER), 255),
+             "D": (*(max(0, v - 70) for v in m), 255), "K": (31, 24, 34, 255), "H": (66, 52, 70, 255)}
+    for row, line in enumerate(EAR):
+        y = base - len(EAR) + 1 + row
+        if y < 0: continue
+        for i, ch in enumerate(line):
+            if ch == ".": continue
+            for x in (l + 1 + i, r - 1 - i):  # the right ear is the left one mirrored
+                if 0 <= x < W: o[x, y] = paint[ch]
+
+def cat_tail(o, W, H, chin, back_left):
+    """A thin tail curling up from the hip on the back side (the left for right-facing loops)."""
+    hip = min(H - 6, chin + 13)
+    xs = [x for x in range(W) if o[x, hip][3] >= 128]
+    if not xs: return
+    sx, step = (xs[0] - 1, -1) if back_left else (xs[-1] + 1, 1)
+    path = [(0, 0), (1, 0), (2, 0), (3, -1), (4, -2), (4, -3), (4, -4), (3, -5)]
+    ramp = [hexrgb(h) for h in RAMPS["scarlet"]]
+    cells = [(sx + step * dx, hip + dy) for dx, dy in path]
+    cells = [(x, y) for x, y in cells if 0 <= x < W and 0 <= y < H and o[x, y][3] < 128]
+    for k, (x, y) in enumerate(cells):
+        o[x, y] = (*ramp[3 if k == len(cells) - 1 else 2], 255)
+    drawn = set(cells)
+    for x, y in cells:
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= nx < W and 0 <= ny < H and (nx, ny) not in drawn and o[nx, ny][3] < 128:
+                o[nx, ny] = OUTLINE
 
 def body_palette(small, who):
     """Clothes colours: what the still wears below the chin. Used to recolour hoods too."""
