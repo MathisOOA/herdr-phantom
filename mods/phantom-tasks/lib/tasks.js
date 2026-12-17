@@ -62,7 +62,7 @@ export function panelView({ state, error, hasCache }) {
   return error ? "error" : "list";
 }
 
-/** A task list is trustworthy only if non-empty and under the fetch cap (a capped list may be partial). */
+/** A task list is trustworthy only if under the fetch cap (a capped list may be partial). Empty is fine: nothing left to do. */
 export function isComplete(list, cap = 50) {
-  return Array.isArray(list) && list.length > 0 && list.length < cap;
+  return Array.isArray(list) && list.length < cap;
 }

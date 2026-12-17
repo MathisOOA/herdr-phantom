@@ -128,6 +128,7 @@ export default class Office extends View {
     this.allout = null; // { count } while the splash is on
     this.targetsSeen = undefined; // last list of targets seen (the baseline for TASK STOLEN)
     this.targetsJson = "";
+    this.targetsLaunch = undefined;
     this.cat = { goal: "sit", desk: null, since: Date.now() };
     this.now = new Date();
     this.incident = loadNumber("office.incident") ?? Date.now();
@@ -216,6 +217,8 @@ export default class Office extends View {
       if (this.started && a.status === "done" && was && was !== "done") this.finishes.push(now);
       this.seen[a.address] = { status: a.status, who: this.who[a.address], name: String(this.who[a.address] ?? a.space_name ?? "").toUpperCase(), title: a.title || a.tab_name || a.space_name || "" };
     }
+    const live = new Set(list.map((a) => a.address));
+    for (const k of Object.keys(this.seen)) if (!live.has(k)) delete this.seen[k];
     this.react(prevSeen, now, cx);
     this.finishes = this.finishes.filter((t) => now - t < PARTY_WINDOW);
     if (!this.party && this.finishes.length >= PARTY_FINISHES) {
@@ -267,12 +270,15 @@ export default class Office extends View {
   watchTargets(cx) {
     const list = shared("phantom.targets");
     if (!Array.isArray(list)) return;
-    const json = JSON.stringify(list);
+    const launch = shared("phantom.targets.launch");
+    const json = JSON.stringify([launch, list]);
     if (json === this.targetsJson) return;
     this.targetsJson = json;
-    if (this.targetsSeen !== undefined) {
-      for (const t of stolen(this.targetsSeen, list)) this.pushCard({ kind: "stolen", name: "", title: t.title }, cx);
+    // The saved list from the last run is only a baseline: a new launch re-baselines silently.
+    if (this.targetsSeen !== undefined && launch === this.targetsLaunch && list.length > 0) {
+      for (const t of stolen(this.targetsSeen, list).slice(0, 3)) this.pushCard({ kind: "stolen", name: "", title: t.title }, cx);
     }
+    this.targetsLaunch = launch;
     this.targetsSeen = list;
   }
 
@@ -397,8 +403,8 @@ export default class Office extends View {
     // gather around the cooler (or the pizza), alternating sides, further out each pair.
     const idle = here.filter((a) => a.status === "idle").sort((a, b) => this.idleSince[a.address] - this.idleSince[b.address]);
     const nappers = pizzaHere ? [] : idle.filter((a) => now - this.idleSince[a.address] > NAP_AFTER).slice(0, COUCH_SEATS);
-    this.idleNow = idle.map((a) => a.address);
     const chatters = idle.filter((a) => !nappers.includes(a) && !this.gather?.addrs.includes(a.address));
+    this.idleNow = chatters.map((a) => a.address); // the board draws chatters, never the couch sleepers
     const place = {};
     nappers.forEach((a, k) => { place[a.address] = { spot: "couch", x: g.couchX + (17 + k * 26) * S, y: g.floorY - 8 * S, face: 1 }; });
     const hub = pizzaHere ? { left: g.zoneX - 12 * S, right: g.zoneX + A.w("counter") + 12 * S }
@@ -888,7 +894,7 @@ export default class Office extends View {
     at.face = face;
     const st = a.status;
     const side = face < 0 ? "-l" : "";
-    const chatting = at.spot === "cooler" || at.spot === "pizza";
+    const chatting = at.spot === "cooler" || at.spot === "pizza" || at.spot === "board";
     // Behind the table there's no chair to type in: they lean over their laptop, bobbing.
     const behind = kind === "behind" && !walking;
     const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap"

@@ -22,6 +22,7 @@ const estimate = (m) => (m >= 60 ? `est ${Math.round(m / 6) / 10}h`.replace(".0h
 export default class PhantomTasks extends View {
   init(_props, cx) {
     this.filter = "active";
+    this.launch = Date.now(); // lets the strip tell this launch's lists from a stale one saved by the last run
     this.state = "loading"; // loading | ready | setup
     this.error = null; // null | {error, detail}
     this.sections = [];
@@ -58,6 +59,7 @@ export default class PhantomTasks extends View {
         this.sections = r.sections;
         this.cache = { tasks: r.tasks, at: Date.now() };
         localStorage.setItem(CACHE_KEY, JSON.stringify(this.cache));
+        if (isComplete(r.tasks)) setShared("phantom.targets.launch", this.launch);
         if (isComplete(r.tasks)) setShared("phantom.targets", r.tasks.map((t) => ({ id: t.id, title: t.title, due: t.due, bucket: t.bucket, priority: t.priority ?? null })));
       }
       cx.notify();

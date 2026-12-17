@@ -65,3 +65,9 @@ test("trimCards keeps the most recent few", () => {
   assert.deepEqual(trimCards(cards).map((c) => c.n), [3, 4, 5]);
   assert.equal(MAX_CARDS, 3);
 });
+
+test("all-out does not fire when done agents merely appear", () => {
+  const prev = { x: a("done"), y: a("done") };
+  const next = { ...prev, z: a("done") };
+  assert.equal(allOut(prev, next, true, true).fire, false);
+});

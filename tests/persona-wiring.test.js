@@ -5,8 +5,8 @@ import { isComplete } from "../mods/phantom-tasks/lib/tasks.js";
 
 const src = (p) => readFileSync(new URL(`../mods/${p}`, import.meta.url), "utf8");
 
-test("isComplete rejects empty, non-array and capped (50) lists", () => {
-  assert.equal(isComplete([]), false);
+test("isComplete rejects non-array and capped (50) lists", () => {
+  assert.equal(isComplete([]), true, "an empty successful refresh is published so the plate clears");
   assert.equal(isComplete(null), false);
   assert.equal(isComplete(new Array(50).fill(1)), false);
   assert.equal(isComplete(new Array(49).fill(1)), true);
@@ -81,4 +81,14 @@ test("status bar chips and buttons are drawn slanted, through shared wedge helpe
 test("status bar keeps the voice click passing its own cx", () => {
   const s = src("phantom-status/main.js");
   assert.match(s, /\(_e, cx\) => this\.voiceClick\(cx\)/);
+});
+
+test("review fixes: seen is pruned, targets re-baseline per launch, gather skips nappers, board stands", () => {
+  const s = office();
+  assert.match(s, /for \(const k of Object\.keys\(this\.seen\)\) if \(!live\.has\(k\)\) delete this\.seen\[k\]/);
+  assert.match(s, /shared\("phantom\.targets\.launch"\)/);
+  assert.match(s, /list\.length > 0/);
+  assert.match(s, /this\.idleNow = chatters\.map/);
+  assert.match(s, /at\.spot === "pizza" \|\| at\.spot === "board"/);
+  assert.match(src("phantom-tasks/main.js"), /setShared\("phantom\.targets\.launch", this\.launch\)/);
 });

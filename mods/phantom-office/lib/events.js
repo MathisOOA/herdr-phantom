@@ -24,7 +24,7 @@ export function allOut(prev, next, armed, started) {
   const list = Object.values(next);
   const notDone = list.some((s) => s.status !== "done");
   if (notDone) return { fire: false, armed: true };
-  const newlyDone = Object.keys(next).some((k) => prev[k]?.status !== "done");
+  const newlyDone = Object.keys(next).some((k) => prev[k] && prev[k].status !== "done");
   const fire = Boolean(started && armed && list.length >= 2 && newlyDone);
   return { fire, armed: fire ? false : armed };
 }
