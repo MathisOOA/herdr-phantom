@@ -21,3 +21,11 @@ export function cardSignal(agents) {
   if (agents.some((a) => a.status === "blocked")) return "!";
   return null;
 }
+
+// Where the one beacon hangs while anyone is in trouble: over the agent selected on the left
+// (herdr's focused terminal), whoever it is, so clicking another agent moves it; when none of
+// the office's agents is selected, over the first in trouble. null: nobody in trouble.
+export function beaconFor(here, trouble, focused) {
+  if (!trouble.length) return null;
+  return here.some((a) => a.address === focused) ? focused : trouble[0].address;
+}

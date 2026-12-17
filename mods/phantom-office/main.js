@@ -19,7 +19,7 @@ import { allOutLayer } from "./allout.js";
 import { boardPlate } from "./board.js";
 import { plateRect, gatherPick, BOARD_CHAT, WHITEBOARD_W } from "./lib/board.js";
 import { cardsFor, allOut, soundFor, trimCards, CARD_MS, ALLOUT_MS } from "./lib/events.js";
-import { alarmedOf, cardSignal } from "./lib/alarm.js";
+import { alarmedOf, cardSignal, beaconFor } from "./lib/alarm.js";
 import { stolen, plateDots } from "./lib/targets.js";
 import { withPending, boardKey } from "./pending.js";
 import { addLoot, lootToday, lootPile } from "./lib/loot.js";
@@ -626,8 +626,7 @@ export default class Office extends View {
         ...this.vignette(W, H),
         ...this.spotlights(H, g, here),
         ...this.highFives(g, here, place, now),
-        ...(alarmed.length ? D.alarm(W, H, [...new Set(alarmed.map((a) => this.overHead(a, g)))]) // a beacon over each
-          : cornered.length ? this.beacon(W, H, g, cornered[0]) : []),
+        ...this.alarmLight(W, H, g, here, alarmed, cornered),
         ...this.gatherBubble(),
         ...(hovered && this.at[hovered.address] ? [this.thought(hovered, this.at[hovered.address], g)] : []),
         ...(list.length ? [] : [this.sign(W, g)]),
@@ -1004,6 +1003,16 @@ export default class Office extends View {
       els.push(div().absolute().left(at.x - wBot / 2).top(foot - 4 * S).w(wBot).h(8 * S).rounded_full().bg("#b07cff").opacity(0.3));
     }
     return els;
+  }
+
+  // One alarm, one light, while anyone is in trouble: over the agent selected on the left (click
+  // another and it moves), else over the first in trouble (lib/alarm.js beaconFor). The full
+  // alarm once anyone is alarmed (a question, or a prompt left too long), else the beacon.
+  alarmLight(W, H, g, here, alarmed, cornered) {
+    const trouble = [...alarmed, ...cornered.filter((a) => !alarmed.includes(a))];
+    const target = here.find((a) => a.address === beaconFor(here, trouble, here.find((k) => k.focused)?.address ?? null));
+    if (!target) return [];
+    return alarmed.length ? D.alarm(W, H, [this.overHead(target, g)]) : this.beacon(W, H, g, target);
   }
 
   // Where a beacon hangs for agent `a`: right over them (an end seat sits outside the table,
