@@ -7,10 +7,10 @@
 // dark, the windows show the real weather, and the office decorates for the season.
 // Hover anyone to see what they're working on; click them to go to their terminal.
 import { View, div, svg } from "gpui-kit";
-import { agents, terminals, spaces, panes, shared, run, setAgentOrder } from "herdr";
+import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings } from "herdr";
 import * as A from "./art.js";
 import * as D from "./decor.js";
-import { fitScale } from "./fit.js";
+import { fitScale, logicalSize } from "./fit.js";
 import * as T from "./table.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
@@ -44,12 +44,13 @@ const STATUS = { working: "#3d8be0", blocked: "#e05252", done: "#58c26b", idle: 
 // The sidebar's space colors (mods/my-spaces), by stored name.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
+// The hideout keeps evening hours: the windows go from dusk to deep night, never noon.
 function sky(hour) {
-  if (hour < 5 || hour >= 21) return { top: "#141c38", bottom: "#2a3766", stars: true };
-  if (hour < 7) return { top: "#9cc3e6", bottom: "#f4b98a" };
-  if (hour < 17) return { top: "#7fc4f0", bottom: "#c4e6f8" };
-  if (hour < 19) return { top: "#f7c98b", bottom: "#f29a6b" };
-  return { top: "#3a3a6e", bottom: "#e07a5f" };
+  if (hour < 5 || hour >= 21) return { top: "#0d1128", bottom: "#24204a", stars: true };
+  if (hour < 7) return { top: "#3b3466", bottom: "#d98a6a" };
+  if (hour < 17) return { top: "#4a3f78", bottom: "#e0866a" };
+  if (hour < 19) return { top: "#3a2d62", bottom: "#ef7a52" };
+  return { top: "#1c1a44", bottom: "#a8506a", stars: true };
 }
 const lightsDown = (hour) => hour >= 20 || hour < 6;
 
@@ -367,7 +368,7 @@ export default class Office extends View {
     this.started = true;
 
     return div().id("office").size_full().relative().overflow_hidden().bg("#2b1d22")
-      .on_size_change((size, cx) => { this.size = size; cx.notify(); })
+      .on_size_change((size, cx) => { this.size = logicalSize(size, settings()?.zoom); cx.notify(); })
       .children([
         ...this.room(W, H, g, sky(hour), list, all, now, when),
         ...tableScene,
@@ -424,7 +425,7 @@ export default class Office extends View {
     }));
     const blockedNow = list.some((a) => a.status === "blocked");
     const specials = [
-      (x) => D.incidentSign(x + 12, 16, winH, Math.floor((now - this.incident) / DAY), blockedNow),
+      (x) => D.callingCard(x + 1, 12, winH, blockedNow),
       (x) => D.portrait(x + 18, 10, winH + 6, star && (turns.get(star.address) ?? 0) > 0
         ? { who: this.who[star.address], name: star.space_name } : null),
       ...(remotes.length ? [(x) => D.videoWall(x + 4, 12, winH + 4, remotes)] : []),
@@ -658,8 +659,8 @@ export default class Office extends View {
 
   plate(a) {
     const focused = a.focused;
-    return div().max_w((A.SLOT - 8) * A.P).h(16).px(5).gap(4).rounded(8).flex().items_center()
-      .bg(focused ? "#fff6dd" : "#5b4a5e99").text_size(10).text_color(focused ? "#5b4a5e" : "#fffaf0")
+    return div().max_w((A.SLOT - 8) * A.P).h(16).px(5).gap(4).rounded(2).flex().items_center().border_l_2().border_color("#d01e2c")
+      .bg(focused ? "#d01e2c" : "#121014dd").text_size(10).text_color("#fffaf0")
       .child(div().size(6).flex_none().rounded_full().bg(STATUS[a.status] ?? STATUS.idle))
       .child(this.spaceTile(a.space))
       .when(remote(a.address), (el) => el.child(div().flex_none().text_size(9).text_color("#fffaf0").child("🎧")))
@@ -875,6 +876,6 @@ export default class Office extends View {
   // A speech bubble over the middle of a box `boxW` sprite px wide.
   bubble(top, color, boxW = A.BOX_W) {
     return div().absolute().left((boxW * A.S) / 2 - 4).top(top).px(5).h(16).flex().items_center().rounded(8)
-      .bg("#fffdf7").border_1().border_color("#5b4a5e").text_size(10).font_bold().text_color(color).whitespace_nowrap();
+      .bg("#fffdf7").border_1().border_color("#1a1216").text_size(10).font_bold().text_color(color).whitespace_nowrap();
   }
 }

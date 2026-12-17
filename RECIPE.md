@@ -12,7 +12,9 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   curtains and windows onto the city across the alley (lit windows, a flickering neon sign). Every agent is a chibi
   thief in a domino mask, a long coat in their own colour (crimson, black, navy, plum, leather, forest; hoods
   included) and red gloves. The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (on the
-  job, stolen, cornered, laying low), a DAYS SINCE LAST CLOSE CALL card, and a WANTED poster of the busiest agent.
+  job, stolen, cornered, laying low), the crew's calling card stuck to the wall with a dagger (a red domino mask between ransom-note letters, "YOUR
+  BUGS ARE OURS"; a CAUGHT! stamp flashes on it while an agent is blocked), and a WANTED poster of the busiest agent.
+  The windows keep evening hours: dusk by day, deep night with stars after 9 pm. Name plates are black with a red edge.
   **No desks: the crew works round one heist table** (red runner, the plans, a candle). One thief sits at each end,
   side-on, typing in a chair; everyone else sits behind it facing the room, over a laptop seen from the back (its
   top edge glows blue, red or green with their status). The table has at least 4 seats and grows with the crew.
@@ -73,6 +75,8 @@ Titles use a ransom-note cut-out style built from the Anton font.
   clipboard is lost. The mic is device `:0` (override with `VOICE_MIC`); if the wrong input is used, list devices
   with `ffmpeg -f avfoundation -list_devices true -i ""`.
 - Prices are list prices per million tokens; your plan may bill differently.
+- **Herdr's zoom:** the strip's size comes in window px and is divided by `settings().zoom` (1.1 here), so the
+  room lays out in the px it is drawn in. Upstream Office does not do this, which is why its right end hung off.
 - **Narrow strips:** when the whole room (door to couch) does not fit across the strip, the scene shrinks in
   half steps (down to scale 2) instead of cutting the couch off. Sprites are a little softer at the in-between
   scales. Folding the sidebar (`cmd-b`) gives the room 280 px back.

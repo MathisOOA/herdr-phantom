@@ -17,3 +17,18 @@ const cases = [
 for (const c of cases) {
   test(`fitScale: ${c.name}`, () => assert.equal(fitScale(c.W, c.H, endAt), c.expected));
 }
+
+// on_size_change reports window px; the scene draws in script px, which Herdr's zoom enlarges.
+import { logicalSize } from "../mods/phantom-office/fit.js";
+const sizes = [
+  { name: "zoom 1.1 (this machine): 1191.5 window px are 1083.2 script px", size: { width: 1191.5, height: 275 }, zoom: 1.100000023841858, expected: { width: 1083.2, height: 250 } },
+  { name: "no zoom: unchanged", size: { width: 1190, height: 250 }, zoom: 1, expected: { width: 1190, height: 250 } },
+  { name: "zoom missing from settings: unchanged", size: { width: 1190, height: 250 }, zoom: undefined, expected: { width: 1190, height: 250 } },
+];
+for (const c of sizes) {
+  test(`logicalSize: ${c.name}`, () => {
+    const got = logicalSize(c.size, c.zoom);
+    assert.equal(Math.round(got.width * 10) / 10, c.expected.width);
+    assert.equal(Math.round(got.height * 10) / 10, c.expected.height);
+  });
+}

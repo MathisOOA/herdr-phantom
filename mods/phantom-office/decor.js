@@ -3,6 +3,7 @@
 import { div } from "gpui-kit";
 import { run } from "herdr";
 import * as A from "./art.js";
+import { cutout } from "./kit/ui.js";
 
 const TRIM = "#4a2c1c";
 const TRIM_SHADE = "#2a170d";
@@ -129,14 +130,29 @@ export function whiteboard(x, y, rows) {
     .child(div().absolute().left(15).top(6).w(126).h(1).bg("#e02a3a"));
 }
 
-// "DAYS SINCE LAST INCIDENT", flipped back to a blinking 0 while someone is blocked.
-export function incidentSign(x, y, h, days, now) {
-  return div().absolute().left(x).top(y).w(96).h(Math.min(h, 96)).p(5).bg("#111014").border_3().border_color("#d01e2c").rounded(2)
-    .flex().flex_col().items_center().justify_between().text_color("#ffffff")
-    .child(div().text_size(8).font_bold().child("DAYS SINCE LAST"))
-    .child(div().px(9).rounded(2).bg("#d01e2c").text_size(24).font_bold().text_color(now ? "#ffe14a" : "#ffffff")
-      .child(String(now ? 0 : days)).when(now, (el) => el.loop("opacity", { from: 0.35, to: 1, period: 600 })))
-    .child(div().text_size(8).font_bold().child("CLOSE CALL"));
+// The crew's calling card, stuck to the wall with a dagger: a red domino mask between two
+// lines of ransom-note letters. While someone is blocked a CAUGHT! stamp flashes across it.
+const CARD_THEME = { accent: "#d01e2c" };
+export function callingCard(x, y, h, caught) {
+  const ch = Math.min(h, 100);
+  const mask = div().relative().w(44).h(15).flex_none()
+    .child(div().absolute().left(0).top(4).size(6).bg("#d01e2c"))
+    .child(div().absolute().left(38).top(4).size(6).bg("#d01e2c"))
+    .child(div().absolute().left(4).top(0).w(36).h(15).rounded(7).bg("#d01e2c")
+      .child(div().absolute().left(5).top(4).w(11).h(6).rounded_full().bg("#121014"))
+      .child(div().absolute().left(20).top(4).w(11).h(6).rounded_full().bg("#121014")));
+  return div().absolute().left(x).top(y).w(118).h(ch + 8)
+    .child(div().absolute().left(0).top(8).w(118).h(ch).bg("#121014").border_2().border_color("#d01e2c")
+      .flex().flex_col().items_center().justify_around().py(3)
+      .child(cutout(CARD_THEME, "YOUR BUGS", ch < 70 ? 9 : 11))
+      .child(mask)
+      .child(cutout(CARD_THEME, "ARE OURS", ch < 70 ? 9 : 11)))
+    .child(div().absolute().left(57).top(-8).w(4).h(10).rounded(1).bg("#5a0f1b"))
+    .child(div().absolute().left(51).top(2).w(16).h(3).rounded(1).bg("#d4a72c"))
+    .child(div().absolute().left(57).top(5).w(4).h(12).bg("#c9ccd4"))
+    .when(caught, (el) => el.child(div().absolute().left(16).top(8 + ch / 2 - 13).px(6).py(1).rounded(3).bg("#121014cc")
+      .border_2().border_color("#ff3b4e").text_size(16).font_bold().text_color("#ff3b4e").child("CAUGHT!")
+      .loop("opacity", { from: 0.35, to: 1, period: 600 })));
 }
 
 // A person's face in a box w wide: the top of their portrait sprite, `s` px per sprite pixel.

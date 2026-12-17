@@ -7,3 +7,10 @@ export function fitScale(W, H, endAt) {
   while (p > MIN_SCALE && endAt(p) > W - 12) p -= 0.5;
   return p;
 }
+
+// on_size_change gives window px; the scene is laid out in the px a script writes, which
+// Herdr's zoom (settings().zoom, e.g. 1.1) enlarges. Without this the right end hangs off.
+export function logicalSize(size, zoom) {
+  const z = typeof zoom === "number" && zoom > 0 ? zoom : 1;
+  return { width: size.width / z, height: size.height / z };
+}
