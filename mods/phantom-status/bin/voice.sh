@@ -8,6 +8,8 @@
 # 6 busy (another stop is still transcribing).
 # Nothing leaves the machine. Env overrides (used by the tests): VOICE_HOME VOICE_MODEL VOICE_MIC FFMPEG WHISPER PBCOPY PBPASTE.
 PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+# Herdr starts programs without a locale; pbcopy/pbpaste then read UTF-8 as MacRoman ("hâte" becomes "h√¢te").
+export LC_ALL=en_US.UTF-8
 DIR="${VOICE_HOME:-$HOME/.config/herdr-app/data/phantom-voice}"
 MODEL="${VOICE_MODEL:-$DIR/ggml-small.bin}"
 MIC="${VOICE_MIC:-0}"
