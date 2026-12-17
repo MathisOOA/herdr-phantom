@@ -622,15 +622,13 @@ export default class Office extends View {
     els.push(D.clock(clockX, 16, clock(this.now)));
     const board = withPending(list, all);
     const count = (st) => board.filter((a) => a.status === st).length;
-    const napping = list.filter((a) => this.at[a.address]?.spot === "couch").length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
     els.push(D.whiteboard(zoneX, 14, [
       ["#f0b43c", "ON THE JOB", count("working")],
       ["#7fc28a", "STOLEN", count("done")],
       ["#ff3b4e", "CORNERED", count("blocked")],
       ["#c79bff", "NEED INTEL", count("pending")],
-      ["#9a8e96", "LAYING LOW", count("idle") - napping],
-      ["#8fa8ff", "ASLEEP", napping, napping > 0],
+      ["#8fa8ff", "ASLEEP", count("idle")],
       ["#ff9a5c", "ROOKIES", interns, interns > 0],
       ["#ff3b4e", "PIZZA!!", undefined, Boolean(this.party)],
     ]));
