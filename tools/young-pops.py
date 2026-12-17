@@ -86,6 +86,7 @@ def young(small, shift, anim=""):
                 o[x, y] = pick(SKIN, c[:3])
             else: o[x, y] = pick(HAIR, c[:3])
     smooth(px, o, W, H, base, eye_top, eye_bot, chin)
+    restyle(o, W, H, base, eye_top, chin)
     return out
 
 def smooth(px, o, W, H, base, eye_top, eye_bot, chin):
@@ -114,6 +115,57 @@ def smooth(px, o, W, H, base, eye_top, eye_bot, chin):
             elif h in LINES and gap > 3: o[x, y] = (*base, 255)  # jowls and chin lines
             elif h in BLUSH | MOUTH and gap > 4 and eye_top + 2 <= y <= eye_top + 6:
                 o[x, y] = (*T.hexrgb("#f5a882"), 255)  # the nose: a soft dot, not a red bulb
+
+def restyle(o, W, H, base, eye_top, chin):
+    """A young cut instead of his swept-back puff: the sides trimmed in, a spiky fringe over the
+    forehead down to the brows, and strands that fall instead of sweeping back. The crown keeps
+    its height, so the eyes stay where thief-sprites.py looks for them."""
+    hair_cols = {T.hexrgb(h) for h in HAIR}
+    is_hair = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and o[x, y][:3] in hair_cols
+    clear = lambda x, y: not (0 <= x < W and 0 <= y < H) or o[x, y][3] < 128
+    outline = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and T.is_outline(o[x, y][:3])
+    outer = lambda x, y: clear(x, y) or (outline(x, y) and any(clear(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))))
+    # 1. trim the puff at the sides, two pixels, above the chin
+    for _ in range(2):
+        cut = [(x, y) for y in range(chin) for x in range(W) if is_hair(x, y) and (outer(x - 1, y) or outer(x + 1, y))]
+        for x, y in cut: o[x, y] = (0, 0, 0, 0)
+    # the old outline left floating outside, then a fresh one round the trimmed hair
+    solid = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and not T.is_outline(o[x, y][:3])
+    for y in range(chin):
+        for x in range(W):
+            if outline(x, y) and not any(solid(x + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                o[x, y] = (0, 0, 0, 0)
+    for y in range(chin):
+        for x in range(W):
+            if clear(x, y) and any(is_hair(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                o[x, y] = (0, 0, 0, 255)
+    # 2. the fringe: forehead skin under the hair turns to hair, ending in spikes above the brows
+    skin = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and T.is_skin(o[x, y][:3], base) or \
+        (0 <= x < W and 0 <= y < H and o[x, y][3] >= 128 and o[x, y][:3] in {T.hexrgb(c) for c in ("#f5a882", "#f19a73", "#f08e69", "#e0785c", "#d36350", "#f07e5f")})
+    tip = eye_top - 2
+    for x in range(W):
+        col = [y for y in range(tip + 1) if is_hair(x, y)]
+        if not col: continue
+        for y in range(col[0], tip + 1):
+            if not skin(x, y): continue
+            if y < tip or (y == tip and x % 3 != 1):
+                o[x, y] = (*T.hexrgb(HAIR[2]), 255)
+    # leftovers of the old hairline (purple shading, specks of skin) walled in by hair become hair
+    for y in range(chin):
+        for x in range(W):
+            if o[x, y][3] >= 128 and not is_hair(x, y) and not T.is_outline(o[x, y][:3]) and \
+                    sum(is_hair(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 3:
+                o[x, y] = (*T.hexrgb(HAIR[2]), 255)
+    # 3. falling strands: lighter at the crown, a dark strand every few columns, darker at the tips
+    top = next((y for y in range(H) if any(is_hair(x, y) for x in range(W))), 0)
+    for y in range(chin):
+        for x in range(W):
+            if not is_hair(x, y): continue
+            depth = (y - top) / max(1, tip - top)
+            i = 4 if depth < 0.18 else 3 if depth < 0.55 else 2
+            if (x + (y - top) // 5) % 4 == 0 and depth > 0.12: i -= 1
+            if clear(x, y + 1) or outline(x, y + 1) or skin(x, y + 1): i = min(i, 1)
+            o[x, y] = (*T.hexrgb(HAIR[max(0, i)]), 255)
 
 def main():
     src, dst = sys.argv[1:3]
