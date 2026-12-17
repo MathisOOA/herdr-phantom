@@ -24,7 +24,8 @@ RAMPS = {  # coat, dark to light
     "scarlet": ["#3d0610", "#8f0f1f", "#d01e2c", "#f2484f"],  # a fitted catsuit, brighter than the coats
     "biker": ["#07070b", "#15141c", "#272635", "#46475c"],  # black riding leathers with a cold sheen
 }
-MASKS = {"steel": "#9aa3b2", "white": "#f3efe6", "red": "#d01e2c", "gold": "#e6b52e", "black": "#17121a", "silver": "#b9c0cc"}
+MASKS = {"steel": "#9aa3b2", "white": "#f3efe6", "red": "#d01e2c", "gold": "#e6b52e", "black": "#3b3242", "silver": "#b9c0cc"}
+# (black is a charcoal, not the outline's near-black, so the eyes' outlines and shut lids read on it)
 GLOVE = ["#3a0408", "#7a0d16", "#b81a25", "#e2343c"]
 BLACK_GLOVE = ["#0b0b0b", "#17121a", "#241c28", "#382c3d"]
 EAR_INNER = "#f07a8c"
@@ -55,6 +56,19 @@ EYES_LOWEST = {("jazz", "drink")}
 # jitters, so every frame with shut eyes gets the place most of them agree on. Where the eyes
 # open (a waking peek) the mask keeps that top and reaches down over them.
 LOCKED = {("pops", "nap")}
+# The mask's top row, frame by frame (sprite px from the frame's top), read off the originals
+# where the search for the eyes loses them: Berry's fringe and big eyes sit at the face's edges,
+# her head tips back to sip, she dozes with her eyes low and blinks mid-wave. The mask spans
+# EYES' rows from there, so it covers the eyes in every frame, open or shut.
+MASK_TOP = {
+    ("berry", ""): [19],
+    ("berry", "type"): [19] * 6,
+    ("berry", "drink"): [22, 20, 17, 16, 17, 21, 22],
+    ("berry", "nap"): [23, 23, 22, 21, 20, 21, 22, 23],
+    ("berry", "cheer"): [20, 18, 19, 19, 17, 18, 20],
+    ("berry", "help"): [19, 18, 18, 18, 18, 18, 18, 18],
+    ("berry", "walk"): [20, 20, 19, 19, 20, 20, 19, 19],
+}
 HOODS = {"kuma", "mochi", "ribbit"}
 # Thieves in glasses: the frames look like lashes and the lenses are not skin, so the mask stays
 # where the still says the eyes are and covers the lenses too.
@@ -247,6 +261,16 @@ def locked(frames_, who, anim):
     opened = lambda p: (ref[0], (ref[1][0], max(ref[1][1], p[1][1])), p[2], False)
     return [ref if p[3] else opened(p) for p in placed]
 
+def pinned(small, who, anim, top):
+    """The mask at a row read off the original (MASK_TOP): the face reaching the eyes' middle,
+    and whether the eyes are shut there."""
+    base = hexrgb(SKIN[who]); W, H = small.size; px = small.load()
+    span = EYES[who][1] - EYES[who][0]
+    top_of_head = head_top(small) - SHIFT[who] + NUDGE.get((who, anim), 0)
+    face = face_of(px, W, H, base, top + span // 2)
+    shut = bool(face) and closed(px, base, face, top, span)
+    return top_of_head, (top, top + span), face, shut
+
 def dress(small, who, cuts, coat_colors, anim="", placed=None):
     base = hexrgb(SKIN[who]); coat, mask = THIEVES[who]
     ramp = [hexrgb(h) for h in RAMPS[coat]]; m = hexrgb(MASKS[mask])
@@ -419,7 +443,12 @@ def main():
             anim = name.split(".")[0].removeprefix(f"p-{w}").lstrip("-")
             raw = frames(f"{src}/{name}")
             if w in GLASSES: GLASS_DX[(w, anim)] = glasses_dx([f for f, _ in raw], w, anim.removesuffix("-l"))
-            spots = locked([f for f, _ in raw], w, anim) if (w, anim.removesuffix("-l")) in LOCKED else [None] * len(raw)
+            key = (w, anim.removesuffix("-l"))  # a "-l" loop is its right-facing one mirrored: same rows
+            if key in MASK_TOP:
+                assert len(MASK_TOP[key]) == len(raw), f"MASK_TOP{key}: {len(MASK_TOP[key])} rows for {len(raw)} frames"
+                spots = [pinned(f, w, key[1], t) for (f, _), t in zip(raw, MASK_TOP[key])]
+            elif key in LOCKED: spots = locked([f for f, _ in raw], w, anim)
+            else: spots = [None] * len(raw)
             fr = [(dress(f, w, cuts, colors, anim, p), d) for (f, d), p in zip(raw, spots)]
             big = [f.resize((f.width * UP, f.height * UP), Image.NEAREST) for f, _ in fr]
             if name.endswith(".png"):
