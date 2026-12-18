@@ -6,7 +6,7 @@ const ORDER = ["blocked", "pending", "done", "working", "idle"];
  * An agent asking a question becomes "pending", whatever herdr says it is doing: Claude Code's hooks
  * (~/.claude/hooks/herdr-ask.sh) label the terminal claude.ask=1 while AskUserQuestion is up. The
  * label alone decides: herdr may still show it working, or idle, when the question comes up;
- * the hooks clear it on the answer, the next prompt and the turn's end.
+ * the hooks clear it on the answer, the next prompt and a turn's end that asks nothing.
  */
 export function withPending(agents, terminals) {
   const asking = new Set(terminals.filter((k) => k.labels?.["claude.ask"]).map((k) => k.address));

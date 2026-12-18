@@ -89,8 +89,9 @@ mkdir -p ~/.claude/hooks && cp hooks/herdr-ask.sh ~/.claude/hooks/
 ```
 
 In `~/.claude/settings.json`, run `$HOME/.claude/hooks/herdr-ask.sh set` on `PreToolUse` with the matcher
-`AskUserQuestion`, and `$HOME/.claude/hooks/herdr-ask.sh clear` on `PostToolUse` (same matcher),
-`UserPromptSubmit` and `Stop`.
+`AskUserQuestion`, `$HOME/.claude/hooks/herdr-ask.sh clear` on `PostToolUse` (same matcher) and
+`UserPromptSubmit`, and `$HOME/.claude/hooks/herdr-ask.sh stop` on `Stop`. With `stop`, a turn whose last
+line ends with a question mark stays NEED INTEL until you reply, instead of counting as STOLEN.
 
 ## Development
 
