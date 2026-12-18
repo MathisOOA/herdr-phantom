@@ -12,6 +12,7 @@ import { View, div, PathBuilder, Background } from "gpui-kit";
 import { agents, terminals, spaces, panes, shared, run, setAgentOrder, settings, playSound, focused } from "herdr";
 import * as A from "./art.js";
 import * as D from "./decor.js";
+import { cutout, DISPLAY_FONT } from "./kit/ui.js";
 import { fitScale, logicalSize } from "./fit.js";
 import * as T from "./table.js";
 import { cardLayer } from "./cards.js";
@@ -1246,31 +1247,55 @@ export default class Office extends View {
 
   // Hovering the safe: the day's haul, shown on a card over it.
   haul(g) {
+    // Hovering the safe: the day's haul on a card in the crew's style: HAUL in ransom-note
+    // letters under TODAY'S, the count in gold, and the loot piled on a red velvet tray lit from behind.
     const b = this.safeBox;
     if (!this.safeHover || !b) return [];
     const S = g.S;
     const count = lootToday(this.loot, dayOf(this.now));
-    const cw = Math.max(190, Math.round(4 * 15 * S * 1.2 + 70)), ch = count ? 134 : 54;
-    const x = Math.max(6, b.x + b.w / 2 - cw / 2), y = Math.max(4, b.y - ch - 8);
+    const s = S * 1.2, cell = 15 * s, rise = 11 * s;
+    const pile = count ? lootPile(count) : null;
+    const rows = pile ? Math.max(...pile.items.map((p) => p.row)) + 1 : 0;
+    const cw = Math.max(190, Math.round(4 * cell + 46));
+    const trayH = pile ? Math.round((rows - 1) * rise + cell + 12) : 28;
+    const ch = 44 + trayH + 10;
+    const x = Math.max(6, b.x + b.w / 2 - cw / 2), y = Math.max(4, b.y - ch - 10);
+    const tx = x + 8, ty = y + 44, tw = cw - 16;
+    const glow = (cx, cy, rx, ry, color, peak, n = 6) => Array.from({ length: n }, (_, k) => {
+      const f = 1 - k / n;
+      return div().absolute().left(cx - rx * f).top(cy - ry * f).w(2 * rx * f).h(2 * ry * f).rounded_full().bg(color).opacity(peak / n);
+    });
     const els = [
-      div().absolute().left(x).top(y).w(cw).h(ch).rounded(4).bg("#121014").border_2().border_color("#d01e2c").shadow_lg().p(8)
-        .flex().flex_col().gap(2)
-        .child(div().text_size(9).font_bold().text_color("#d01e2c").child("TODAY'S HAUL"))
-        .child(div().text_size(13).font_bold().text_color("#f0c040")
-          .child(count ? `${count} job${count > 1 ? "s" : ""} pulled off` : "Empty… for now")),
-      div().absolute().left(b.x + b.w / 2 - 4).top(y + ch).size(8).bg("#d01e2c"),
+      // the card, and its red corner notch
+      div().absolute().left(x).top(y).w(cw).h(ch).bg("#121014").border_2().border_color("#d01e2c").shadow_lg(),
+      div().absolute().left(x + cw - 12).top(y).size(12).bg("#d01e2c"),
+      div().absolute().left(x + 10).top(y + 5).text_size(8).font_bold().text_color("#b8ae9c").child("TODAY'S"),
+      div().absolute().left(x + 10).top(y + 16).child(cutout({ accent: "#d01e2c" }, "HAUL", 12)),
+      // the count, in gold, on the right
+      div().absolute().left(x + cw - 92).top(y + 4).w(74).flex().items_end().justify_end().gap(4)
+        .child(div().font_family(DISPLAY_FONT).text_size(24).line_height(1).text_color(count ? "#f0c040" : "#6a6070").child(String(count)))
+        .child(div().pb(2).text_size(9).font_bold().text_color("#b8ae9c").child(count === 1 ? "JOB" : "JOBS")),
+      // the velvet tray: dark red, a shadow along its back edge
+      div().absolute().left(tx).top(ty).w(tw).h(trayH).rounded(3).bg("#3a0c14").border_1().border_color("#5e1622"),
+      div().absolute().left(tx + 1).top(ty + 1).w(tw - 2).h(4).bg("#2a070d"),
+      // the pointer down to the safe, a stepped triangle
+      div().absolute().left(b.x + b.w / 2 - 6).top(y + ch).w(12).h(4).bg("#d01e2c"),
+      div().absolute().left(b.x + b.w / 2 - 3).top(y + ch + 4).w(6).h(3).bg("#d01e2c"),
     ];
-    if (count) {
-      // the pile, a pyramid: rows of 4, 3 and 2, each half a piece in from the one below
-      const pile = lootPile(count);
-      const s = S * 1.2, cell = 15 * s, rise = 11 * s;
-      const x0 = x + 12, base = y + ch - 6;
-      // each piece centred in its cell, so the rows line up whatever its size
-      els.push(...pile.items.map(({ kind, row, col }) => this.lootItem(kind,
-        x0 + col * cell + row * cell / 2 + (cell - A.w(`loot-${kind}`) / A.S * s) / 2, base - row * rise, s)));
-      if (pile.extra) els.push(div().absolute().left(x0 + 4 * cell + 8).top(base - 22).px(4).rounded(3).border_1().border_color("#d4a72c")
-        .text_size(11).font_bold().text_color("#f0c040").child(`+${pile.extra}`));
+    if (!pile) {
+      els.push(div().absolute().left(tx).top(ty).w(tw).h(trayH).flex().items_center().justify_center()
+        .text_size(10).text_color("#8a7a80").child("Empty… for now"));
+      return els;
     }
+    // gold light off the pile
+    const x0 = tx + (tw - 4 * cell) / 2, base = ty + trayH - 6;
+    els.push(...glow(x0 + 2 * cell, base - (rows * rise) / 2, 2.4 * cell, rows * rise / 2 + 10, "#f0c040", 0.28));
+    // the pile, a pyramid: rows of 4, 3 and 2, each half a piece in from the one below; each piece
+    // centred in its cell, so the rows line up whatever its size
+    els.push(...pile.items.map(({ kind, row, col }) => this.lootItem(kind,
+      x0 + col * cell + row * cell / 2 + (cell - A.w(`loot-${kind}`) / A.S * s) / 2, base - row * rise, s)));
+    if (pile.extra) els.push(div().absolute().left(tx + tw - 34).top(ty + 4).px(4).rounded(3).bg("#121014").border_1().border_color("#d4a72c")
+      .text_size(11).font_bold().text_color("#f0c040").child(`+${pile.extra}`));
     return els;
   }
   screen(st, screensaver, mx, surf) {
