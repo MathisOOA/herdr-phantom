@@ -1,6 +1,7 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
+import { withAsking } from "./lib/asking.js";
 
 // "pending": blocked on a question (AskUserQuestion) rather than a permission. Claude Code's
 // hooks (~/.claude/hooks/herdr-ask.sh) label its terminal claude.ask=1 while the question is up.
@@ -254,8 +255,8 @@ export class AgentList {
   rows(t, rail) {
     const all = terminals();
     if (this.persist) this.restorePins(all);
-    const asking = new Set(all.filter(k => k.labels?.["claude.ask"]).map(k => k.address));
-    const list = agents().map(agent => agent.status === "blocked" && asking.has(agent.address) ? { ...agent, status: "pending" } : agent).map(agent => {
+    // Phantom: Pending whenever the agent waits on your answer, not only while herdr says blocked.
+    const list = withAsking(agents(), all).map(agent => {
       const request = this.pendingPins.get(agent.address);
       if (!request?.visible) return agent;
       if (request.accepted && agent.pinned === request.pinned) {

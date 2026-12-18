@@ -92,6 +92,7 @@ In `~/.claude/settings.json`, run `$HOME/.claude/hooks/herdr-ask.sh set` on `Pre
 `AskUserQuestion`, `$HOME/.claude/hooks/herdr-ask.sh clear` on `PostToolUse` (same matcher) and
 `UserPromptSubmit`, and `$HOME/.claude/hooks/herdr-ask.sh stop` on `Stop`. With `stop`, a turn whose last
 line ends with a question mark stays NEED INTEL until you reply, instead of counting as STOLEN.
+The sidebar's Agents list (`mods/phantom-side`, a clone of Herdr's `sheet-side`) shows it as Pending too.
 
 ## Development
 
