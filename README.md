@@ -2,14 +2,17 @@
 
 A black-and-red heist layout for Herdr: your agents as a crew of masked chibi thieves in a
 pixel-art hideout, your sessions in a Claude Desktop-style panel, your Asana tasks as targets,
-and your Claude Code spend in the status bar. Drawn in our own way (red, black, white, torn
-paper); nothing is copied from any game.
+and your Claude Code spend in the status bar. The look is inspired by the heist-crew style of the
+Persona 5 video game (red, black, white, torn paper, ransom-note letters), drawn our own way: no art,
+logo, character or music is taken from the game.
 
-![The Hideout strip: the heist table, the safe open on the day's haul, the bar and the lounge](preview.png)
+![The Hideout strip: the press about the crew on the wall, the calling card, the heist table, the bar and the lounge](preview.png)
 
 ## What you get
 
 - **The Hideout:** every agent is a thief in a domino mask round one heist table, typing on a laptop.
+  Each thief has their own look (masks, coats, a cat burglar, a fighter, a leader in a white mask), and the
+  wall is covered in the press about the crew (PHANTOM THIEVES, WHO ARE THEY?, NO TRACE, JAPAN SAVIORS).
   **The room is sized to the crew:** the table has at least five seats and gets a chair longer for each agent
   past that, the room widens with it, and when the strip runs out of width the whole scene scales down to fit,
   so everyone always has a seat.
