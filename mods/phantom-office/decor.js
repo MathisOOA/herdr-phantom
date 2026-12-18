@@ -258,11 +258,24 @@ export function door(x, base, open) {
       .child(div().absolute().left(4 * S).top(50 * S).w(26 * S).h(8 * S).bg("#5a4650")));
 }
 
-export function stringLights(W, y, colors = ["#f07a7a", "#f6cf5a", "#7ad68f", "#6aa9f0"]) {
-  const els = [div().absolute().left(0).top(y).w(W).h(1).bg("#2a1a12")];
-  for (let x = 14, k = 0; x < W; x += 28, k++)
-    els.push(div().absolute().left(x).top(y + 1).w(5).h(7).rounded(3).bg(colors[k % 4])
-      .loop("opacity", { from: k % 2 ? 0.35 : 1, to: k % 2 ? 1 : 0.35, period: 1600 }));
+export function stringLights(W, y, colors = ["#f07a7a", "#f6cf5a", "#7ad68f", "#6aa9f0"], lit = false) {
+  // Lit (at night, drawn over the dark): no wire, just each bulb bright with a soft halo of its own
+  // colour, twinkling out of step with its neighbours. By day: the wire and the bulbs, gently blinking.
+  const els = lit ? [] : [div().absolute().left(0).top(y).w(W).h(1).bg("#2a1a12")];
+  for (let x = 14, k = 0; x < W; x += 28, k++) {
+    const c = colors[k % 4], period = 1400 + ((k * 397) % 1300);
+    if (lit) {
+      const halo = [16, 11, 7].map((r) => div().absolute().left(x + 2.5 - r).top(y + 4 - r).size(2 * r).rounded_full().bg(c).opacity(0.09));
+      els.push(div().absolute().left(0).top(0).size_full().children(halo)
+        .loop("opacity", { from: 0.55, to: 1, period, easing: "ease-in-out" }));
+      els.push(div().absolute().left(x).top(y + 1).w(5).h(7).rounded(3).bg(c)
+        .child(div().absolute().left(1).top(1).w(2).h(2).rounded_full().bg("#fff8e6").opacity(0.8))
+        .loop("opacity", { from: 0.7, to: 1, period, easing: "ease-in-out" }));
+    } else {
+      els.push(div().absolute().left(x).top(y + 1).w(5).h(7).rounded(3).bg(c)
+        .loop("opacity", { from: k % 2 ? 0.35 : 1, to: k % 2 ? 1 : 0.35, period: 1600 }));
+    }
+  }
   return els;
 }
 

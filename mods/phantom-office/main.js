@@ -94,6 +94,9 @@ function shape(x, y, w, h, points, fill) {
 const DESK_TOP = 96;
 const INTERN_W = 30, INTERN_H = 44;
 
+// The string lights' colours: the holidays' four, else the hideout's warm ones.
+const lightColors = (when) => when === "winter" || when === "newyear" ? undefined : ["#ffcf7a", "#ff8a5c", "#ffcf7a", "#e83a4a"];
+
 // The hideout keeps evening hours: the windows go from dusk to deep night, never noon.
 function sky(hour) {
   if (hour < 5 || hour >= 21) return { top: "#0d1128", bottom: "#24204a", stars: true };
@@ -797,7 +800,7 @@ export default class Office extends View {
     // A robot vacuum doing laps along the baseboard.
     const lapA = g.x0, lapB = Math.max(g.x0 + 60, g.zoneX - A.w("t-roomba") - 8);
     els.push(A.still("t-roomba", lapA, wallBottom + 8 * S).loop("left", { from: lapA, to: lapB, period: Math.max(20000, (lapB - lapA) * 90), easing: "linear" }));
-    els.push(...D.stringLights(W, 12, when === "winter" || when === "newyear" ? undefined : ["#ffcf7a", "#ff8a5c", "#ffcf7a", "#e83a4a"]));
+    els.push(...D.stringLights(W, 12, lightColors(when)));
     els.push(...this.neon(g, winH));
     if (when === "newyear") els.push(D.banner(W, rail - 30, "HAPPY NEW YEAR", "#a98be8"));
     if (when === "valentine") els.push(D.banner(W, rail - 30, "♥  HAPPY VALENTINE'S  ♥", "#f08fa8"));
@@ -1529,21 +1532,35 @@ export default class Office extends View {
     const S = g.S;
     const [sx, sy, sw, sh] = A.DESK.screen;
     const els = [div().absolute().left(0).top(0).w(W).h(H).bg("#1c1440").opacity(0.42)];
-    if (when === "winter" || when === "newyear") els.push(...D.stringLights(W, 2));
+    // the string lights, lit over the dark (the day row, under the tint, would look dim)
+    els.push(...D.stringLights(W, 12, lightColors(when), true));
+    // Every light is a soft glow, many faint ellipses stacked so it fades out to its edge (the
+    // kit has no radial gradient): never a hard-edged disc. Only light, nothing solid, since it
+    // sits on top of whoever walks past.
+    const glow = (cx, cy, rx, ry, color, peak, n = 8) => Array.from({ length: n }, (_, k) => {
+      const f = 1 - k / n;
+      return div().absolute().left(cx - rx * f).top(cy - ry * f).w(2 * rx * f).h(2 * ry * f).rounded_full().bg(color).opacity(peak / n);
+    });
     if (g.at.lamp != null) {
+      // the floor lamp: a warm pool round its shade and down onto the floor
       const lx = g.at.lamp + A.w("floorlamp") / 2, ly = g.floorY - A.h("floorlamp") + 8 * S;
-      els.push(div().absolute().left(lx - 34 * S).top(ly - 26 * S).size(68 * S).rounded_full().bg("#ffd98a").opacity(0.16));
-      els.push(div().absolute().left(lx - 18 * S).top(ly - 12 * S).size(36 * S).rounded_full().bg("#ffe2a0").opacity(0.2));
+      els.push(...glow(lx, ly, 38 * S, 30 * S, "#ffc46a", 0.42));
+      els.push(...glow(lx, g.floorY - 2 * S, 30 * S, 6 * S, "#ffc46a", 0.3, 5));
     }
     for (let i = 0; i < deskCount; i++) {
       const a = byDesk[i];
       if (!a || this.at[a.address]?.spot !== "desk" || a.status === "idle") continue;
+      // each laptop lights its thief's face and a patch of the table in its status colour
       const x = g.tableSpot(i), top = g.table.top;
-      // Only a glow: anything solid here would sit on top of whoever walks past.
-      els.push(div().absolute().left(x - 20 * S).top(top - 34 * S).w(40 * S).h(36 * S).rounded(16 * S)
-        .bg({ working: "#8fc0ff", blocked: "#ff8a8a", done: "#8af0a8" }[a.status] ?? "#8fc0ff").opacity(0.22));
+      const c = { working: "#7fb4ff", blocked: "#ff6a6a", done: "#7ff0a0" }[a.status] ?? "#7fb4ff";
+      els.push(...glow(x, top - 12 * S, 17 * S, 15 * S, c, 0.38));
+      els.push(...glow(x, top + S, 15 * S, 3 * S, c, 0.35, 4));
     }
-    els.push(div().absolute().left(g.table.x + g.table.w / 2 - 40 * S).top(g.table.top - 44 * S).w(80 * S).h(50 * S).rounded_full().bg("#ffd98a").opacity(0.14));
+    // the candle on the plans: a small warm halo, flickering
+    const cx = g.table.x + g.table.w / 2;
+    els.push(div().absolute().left(0).top(0).size_full()
+      .children(glow(cx, g.table.top - 10 * S, 26 * S, 20 * S, "#ffb24a", 0.4))
+      .loop("opacity", { from: 0.8, to: 1, period: 1300, easing: "ease-in-out" }));
     return els;
   }
 
