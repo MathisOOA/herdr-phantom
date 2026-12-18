@@ -33,7 +33,8 @@ def crown(im):
         for y in range(t - h + 1, t + 1): o[x, y] = BASE
         o[x, t - h] = OUTLINE
     # the edge: hair against the outside becomes outline, so the steps of the new curve are closed
-    edge = [(x, y) for y in range(max(0, y0 - 2), y0 + 4) for x in range(l - 1, r + 2)
+    # (down the sides too: where a side's top pixel became hair, its outline is put back)
+    edge = [(x, y) for y in range(max(0, y0 - 2), y0 + 9) for x in range(l - 1, r + 2)
             if opaque(x, y) and o[x, y][:3] in HAIR
             and any(not opaque(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, -1)))]
     for x, y in edge: o[x, y] = OUTLINE
