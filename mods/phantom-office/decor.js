@@ -248,9 +248,9 @@ export function videoWall(x, y, h, remotes) {
 // The crew's dartboard, a pixel sprite drawn by tools/dartboard.py: the board, three darts in it.
 // Drawn half as big again as the other stills, so it holds its own beside the calendar.
 export const DART_SCALE = 1.5;
-export const dartboardW = () => A.w("dartboard", A.S * DART_SCALE);
-export function dartboard(x, y) {
-  const s = A.S * DART_SCALE;
+export const dartboardW = (big = true) => A.w("dartboard", big ? A.S * DART_SCALE : A.S);
+export function dartboard(x, y, big = true) {
+  const s = big ? A.S * DART_SCALE : A.S;
   return A.still("dartboard", x, y + A.h("dartboard", s), s);
 }
 

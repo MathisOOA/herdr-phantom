@@ -26,7 +26,7 @@ import { withPending, boardKey } from "./pending.js";
 import { addLoot, lootToday, lootPile } from "./lib/loot.js";
 import { spread } from "./lib/wall.js";
 import { idlePlan } from "./lib/idle.js";
-import { calendarFace } from "./lib/calendar.js";
+import { calendarFace, dartCorner } from "./lib/calendar.js";
 import { separate, clearOf } from "./lib/crowd.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
@@ -690,8 +690,12 @@ export default class Office extends View {
     // calling card and the heist board, the crew's dartboard.
     const clockX = Math.round(g.doorX + A.w("door") / 2 - A.w("clock-cat-red") / 2);
     const clockY = Math.max(6, g.wallBase - A.h("door") - 30 - A.h("clock-cat-red"));
-    // (the board and the calendar, 58 wide, side by side with 16 between, centred in the gap)
-    const dartX = Math.round((cardX + 124 + zoneX) / 2 - (D.dartboardW() + 16 + 58) / 2);
+    // The dartboard and the calendar, between the calling card's right edge and the heist board,
+    // as much of them as fits (a smaller board, or the calendar alone, when the room is narrow).
+    const boardLeft = plate ? plate.rect.x : zoneX;
+    const corner = dartCorner(cardX + 132, boardLeft,
+      { big: D.dartboardW(true), small: D.dartboardW(false), cal: 58, gap: 16, margin: 12 });
+    const dartX = corner.dart?.x ?? corner.cal ?? boardLeft;
     els.push(D.callingCard(cardX, 12, winH, blockedNow, cardSignal(withPending(list, all)))); // "?" a question, "!" cornered
     const busy = [[cardX - 16, cardX + 146], [g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [dartX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
@@ -790,7 +794,8 @@ export default class Office extends View {
     els.push(D.door(g.doorX, g.wallBase, now < (this.doorUntil ?? 0)));
     if (g.at.umbrellas != null) els.push(D.against("umbrellas", g.at.umbrellas, base));
     els.push(D.clock(clockX, clockY, clock(this.now)));
-    els.push(D.dartboard(dartX, 14), D.calendar(dartX + D.dartboardW() + 16, 26, calendarFace(this.now)));
+    if (corner.dart) els.push(D.dartboard(corner.dart.x, corner.dart.big ? 14 : 26, corner.dart.big));
+    if (corner.cal != null) els.push(D.calendar(corner.cal, 26, calendarFace(this.now)));
     const board = withPending(list, all);
     const count = (st) => board.filter((a) => a.status === st).length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
