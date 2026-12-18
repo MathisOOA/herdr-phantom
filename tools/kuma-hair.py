@@ -25,7 +25,35 @@ def recolor(im):
         for x in range(W):
             p = px[x, y]
             if p[3] >= 128 and p[:3] in HAIR: px[x, y] = (*HAIR[p[:3]], p[3])
+    strays(im, neck)
     return im
+
+NEW = set(HAIR.values())
+SKIN = (0xf9, 0xc3, 0x9c)
+
+def strays(im, neck):
+    """Specks the bear hood left in her hair (orange, brown, pink): at 1x, any pixel that is not hair
+    nor outline, with hair round it and no skin next to it, becomes hair; on the head's edge, outline."""
+    small = im.resize((im.width // 4, im.height // 4), Image.NEAREST); o = small.load(); W, H = small.size
+    opaque = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128
+    hair = lambda x, y: opaque(x, y) and o[x, y][:3] in NEW
+    dark = lambda x, y: opaque(x, y) and sum(o[x, y][:3]) < 40
+    skinny = lambda x, y: opaque(x, y) and abs(o[x, y][0] - SKIN[0]) + abs(o[x, y][1] - SKIN[1]) + abs(o[x, y][2] - SKIN[2]) < 90
+    fixes = {}
+    for y in range(neck // 4):
+        for x in range(W):
+            if not opaque(x, y) or hair(x, y) or dark(x, y): continue
+            ring = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+            if any(skinny(*q) for q in ring): continue
+            n_hair = sum(hair(*q) for q in ring)
+            edge = any(not opaque(*q) for q in ring)
+            if edge and n_hair >= 1: fixes[x, y] = (0, 0, 13, 255)
+            elif n_hair >= 4: fixes[x, y] = (*HAIR[(0x2c, 0x2a, 0x3a)], 255)
+    if not fixes: return
+    big = im.load()
+    for (x, y), c in fixes.items():
+        for dy in range(4):
+            for dx in range(4): big[x * 4 + dx, y * 4 + dy] = c
 
 def main():
     d = sys.argv[1]
