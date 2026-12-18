@@ -37,6 +37,7 @@ const WALK_SPEED = 0.16; // px per ms
 const CAT_SPEED = 0.12;
 const CAT_HOP = 0.32; // px per ms, up or down the cat tree, on or off a desk
 const YARN_SWATS = 4, YARN_ROLL = 900;
+const LURE_MS = 30000; // after you pick up or throw the yarn, the cat's all yours
 const SWEAT_AFTER = 30 * 60 * 1000;
 const MUGS_AFTER = 60 * 60 * 1000;
 const PARTY_FINISHES = 3, PARTY_WINDOW = 5 * 60 * 1000, PARTY_LENGTH = 8 * 60 * 1000;
@@ -59,6 +60,7 @@ const BAR_CHAT = ["🍸", "cheers", "one more?", "☕", "on the house", "🥃", 
 const GEAR_CHAT = ["🔧", "hmm…", "grappling hook…", "we need rope", "🧰", "where's my lockpick?"];
 const PHONE_CHAT = ["📱", "lol", "…", "scrolling", "👀", "brb"];
 const CAT_CHAT = ["here kitty", "♥", "who's a good cat", "pspsps", "♥"];
+const CAT_GONE_CHAT = ["come back!", "👀", "hey!", "…", "traitor"]; // its cat ran off after the yarn
 const CODE = ["#7fd1b9", "#f2b866", "#9aa8ff", "#e88fb0"];
 const CONFETTI = ["#e05252", "#e0b43d", "#58b368", "#3d8be0", "#9b6bdc", "#e05c8c"];
 // Pictures on the wall; some have something to say.
@@ -1475,17 +1477,21 @@ export default class Office extends View {
     const who = this.who[a.address];
     const napping = at.spot === "couch";
     const walking = Date.now() < at.until;
-    const face = walking ? Math.sign(at.x - at.fromX) || 1 : placeFace;
+    // Playing with the cat, and the cat's run off after the yarn you threw: it turns to watch
+    // it go, a hand up, calling it back.
+    const deserted = at.spot === "cat" && (this.lureUntil ?? 0) > Date.now();
+    const catX = this.at.cat?.x;
+    const face = walking ? Math.sign(at.x - at.fromX) || 1 : deserted && catX != null ? Math.sign(catX - at.x) || 1 : placeFace;
     at.face = face;
     const st = a.status;
     const side = face < 0 ? "-l" : "";
     const chatting = at.spot === "cooler" || at.spot === "pizza" || at.spot === "board" || at.spot === "bar";
-    const playing = at.spot === "cat";
+    const playing = at.spot === "cat" && !deserted;
     const atSafe = at.spot === "safe", atGear = at.spot === "gear", onSofa = at.spot === "sofa";
     // Behind the table there's no chair to type in: they lean over their laptop, bobbing.
     const behind = kind === "behind" && !walking;
     const doing = walking ? `walk${side}` : chatting ? `drink${side}` : napping ? "nap" : onSofa ? `type${side}` : playing ? "cheer"
-      : atSafe ? (this.safePhase === "look" ? "cheer" : "help") : atGear ? "help"
+      : deserted ? "help" : atSafe ? (this.safePhase === "look" ? "cheer" : "help") : atGear ? "help"
       : st === "done" ? "cheer" : st === "blocked" ? "help" : sits(st) ? (behind ? "lean" : `type${side}`) : "help";
     // Typing is a seated pose: up on the chair's seat, feet dangling.
     const lift = (doing.startsWith("type") ? A.CHAIR.rise * S : 0)
@@ -1514,6 +1520,7 @@ export default class Office extends View {
     else if (onSofa) bubble = this.bubble(top, "#5b4a5e").frames(rotate(PHONE_CHAT, pal % PHONE_CHAT.length), 2600);
     else if (at.spot === "bar") bubble = this.bubble(top, "#7a2a36").frames(rotate(BAR_CHAT, pal % BAR_CHAT.length), 2600 + (pal % 900));
     else if (playing) bubble = this.bubble(top, "#c0507a").frames(rotate(CAT_CHAT, pal % CAT_CHAT.length), 2200);
+    else if (deserted) bubble = this.bubble(top, "#c0507a").frames(rotate(CAT_GONE_CHAT, pal % CAT_GONE_CHAT.length), 1800);
     else if (atSafe) bubble = this.safePhase === "look" ? this.bubble(top, "#b8860b").frames(["✨", "nice haul!", "💰"], 2000)
       : this.bubble(top, "#5b4a5e").child(this.safePhase === "dial" ? "click… click…" : "🔒");
     else if (atGear) bubble = this.bubble(top, "#5b4a5e").frames(rotate(GEAR_CHAT, pal % GEAR_CHAT.length), 2400);
@@ -1573,15 +1580,16 @@ export default class Office extends View {
       .on_mouse_down("left", (e, cx) => {
         this.drag = { samples: [{ x: this.yarn.x, t: Date.now() }] };
         this.yarn = { ...this.yarn, y: floorTop, until: 0, dur: 0 };
-        this.lure();
+        this.lure(cx);
         cx.notify();
       })
       .child(rolling && !flying ? div().absolute().size_full().child(ball).loop("top", { from: 0, to: -2 * S, period: 220, easing: "ease-out" }) : ball)];
   }
 
   // The cat drops whatever it's doing for the yarn when you pick it up or throw it.
-  lure() {
-    this.lureUntil = Date.now() + 30000;
+  lure(cx) {
+    this.lureUntil = Date.now() + LURE_MS;
+    cx.timer.after(LURE_MS + 50, (cx) => cx.notify()); // the cat's player gets it back
     if (this.cat.goal !== "yarn") this.cat = { goal: "yarn", desk: null, bats: 0, since: Date.now() };
     else this.cat.bats = 0;
   }
@@ -1610,7 +1618,7 @@ export default class Office extends View {
     const now = Date.now();
     this.drag = null;
     this.yarn = { x, until: now + dur + 500, landed: now + Math.round(dur * 0.7), dur };
-    this.lure();
+    this.lure(cx);
     cx.timer.after(dur + 530, (cx) => cx.notify());
     cx.notify();
   }
