@@ -6,7 +6,7 @@ and your Claude Code spend in the status bar. The look is inspired by the heist-
 Persona 5 video game (red, black, white, torn paper, ransom-note letters), drawn our own way: no art,
 logo, character or music is taken from the game.
 
-![The Hideout strip: the press about the crew on the wall, the calling card, the heist table, the bar and the lounge](preview.png)
+![The Hideout strip: the cat clock over the door, the safe, the press about the crew, the calling card, the day calendar, the heist board, the heist table, the bar and the lounge with the cat tree](preview.png)
 
 ## What you get
 
@@ -20,10 +20,20 @@ logo, character or music is taken from the game.
   at the bar, a chat at the water cooler, a nap or their phone on the couch, playing with the cat, opening
   the safe to look at the haul, or going through the gear locker. The safe opens on hover too, and fills
   as agents finish. Three finishes in five minutes and a pizza lands on the coffee table.
+  On the wall: a cat clock over the door, a day calendar (the date big, the weekday and the part of the day),
+  and a dartboard when the room is wide enough for both. After dark the room dims and lamps, candles,
+  laptops and the string lights glow.
+- **The crew's cat:** a black cat with gold eyes and a red scarf roams the hideout. It naps on empty desks
+  or the couch, keeps watch from the heist table, climbs its cat tree to sleep in the bed on top or sit on
+  its ledge, and chases its yarn round the room. **Grab the yarn with the mouse** and the cat follows it
+  under your pointer; let go with a flick and it flies, drops and rolls, and the cat runs after it (whoever
+  was playing with the cat calls it back).
 - **Alarms:** a question from an agent sets it off at once: it goes back to its desk, hand up, under a
   rotating beacon, counted in NEED INTEL on the heist board, and the calling card on the wall flashes a
   violet `?`. A permission prompt gets the same beacon and a red `!` (CORNERED comes before a question).
 - **Calling cards and ALL-OUT ATTACK!** slide across the strip when an agent finishes or gets stuck.
+- **Agents list** in the sidebar: an agent waiting on your answer shows as Pending, whether it asked
+  through a question prompt or just ended its turn on a question.
 - **SESSIONS** (the `S` button, bottom right): each space as a folder, its agents as sessions with their
   state (working, blocked, asking, done, unread), the helpers they started nested under them. Click to go there.
 - **FILES and CHANGES** on the right, titled in the crew's ransom-note letters.
@@ -104,7 +114,7 @@ herdr-app check ~/.config/herdr-app/mods/phantom-office   # and the other mods
 The pixel art is made by scripts in `tools/` (PIL, 4x upscaled), each one named after what it draws:
 `thief-sprites.py` dresses the crew from the original sprites, `mirror-sprites.py` makes the left-facing
 loops, and the props have their own (`gear-locker.py`, `hideout-bar.py`, `coffee-table.py`, `alarm-beacon.py`,
-`cattree-colors.py`, ...). Run them on the original assets, never twice on the same files.
+`cattree-colors.py`, `crew-cat.py`, `safe.py`, `dartboard.py`, ...). Run them on the original assets, never twice on the same files.
 
 ## Credits and license
 
@@ -115,6 +125,8 @@ loops, and the props have their own (`gear-locker.py`, `hideout-bar.py`, `coffee
   `mods/phantom-office/LICENSE`.
 - `mods/phantom-files/` and `mods/phantom-changes/` are copies of Herdr's shipped `files` and `changes` mods
   with only their titles restyled; refresh them from `~/.config/herdr-app/mods/` when Herdr updates them.
+- `mods/phantom-side/` is a copy of Herdr's shipped `sheet-side` (the sidebar) where an agent waiting on
+  your answer is Pending whatever Herdr reports; it no longer follows Herdr's updates to the sidebar.
 - The rest of the layout (theme, sidebar, sessions, targets, status bar, report) is original.
 - [Anton](https://fonts.google.com/specimen/Anton) by Vernon Adams is under the SIL Open Font
   License 1.1, see `mods/phantom-kit/fonts/OFL.txt`.
