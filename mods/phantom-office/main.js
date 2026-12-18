@@ -1158,41 +1158,23 @@ export default class Office extends View {
     ];
   }
 
-  // The crew's safe, against the wall: heavy steel, a dial and a handle. Each job done, its
-  // door swings open for a moment on the gold inside.
+  // The crew's safe, against the wall: heavy steel, a dial in a brass bezel and a handle
+  // (tools/safe.py). Each job done, its door swings open for a moment on the gold inside.
   safe(g, open, x, f) {
     const S = g.S;
     const w = 26 * S, h = 30 * S, top = f - h;
     this.safeBox = { x, y: top, w, h };
-    const els = [
-      shade(x + w / 2, f - S, w + 6 * S, 6 * S),
-      div().absolute().left(x + 2 * S).top(f - 2 * S).w(4 * S).h(2 * S).bg("#15161c"),
-      div().absolute().left(x + w - 6 * S).top(f - 2 * S).w(4 * S).h(2 * S).bg("#15161c"),
-      div().absolute().left(x).top(top).w(w).h(h - 2 * S).rounded(2 * S).bg("#3a3d48").border_2().border_color("#15161c"),
-      div().absolute().left(x + S).top(top + S).w(w - 2 * S).h(S).bg("#5a5f70"),
-    ];
-    const dx = x + 3 * S, dy = top + 3 * S, dw = w - 6 * S, dh = h - 8 * S;
+    const els = [shade(x + w / 2, f - S, w + 6 * S, 6 * S)];
+    const dx = x + 3 * S, dy = top + 3 * S, dw = 20 * S, dh = 22 * S; // the opening (safe-open)
     if (open) {
       els.push(
-        div().absolute().left(dx).top(dy).w(dw).h(dh).bg("#120e0c").border_1().border_color("#0a0709"),
-        A.still("safe-inside", dx, dy + dh, S), // 20x22 sprite px: the door opening, exactly
+        A.still("safe-open", x, f),
+        A.still("safe-inside", dx, dy + dh, S), // 20x22 sprite px: the opening, exactly
         div().absolute().left(dx).top(dy).w(dw).h(dh).bg("#ffd060").opacity(0.12).loop("opacity", { from: 0.05, to: 0.22, period: 600 }),
-        // the door, swung out towards the room
-        div().absolute().left(dx - 5 * S).top(dy - S).w(5 * S).h(dh + 2 * S).bg("#4a4e5c").border_1().border_color("#15161c"),
-        div().absolute().left(dx - 4 * S).top(dy + dh / 2 - 2 * S).w(2 * S).h(4 * S).rounded(S).bg("#c9ccd4"),
+        // the door, swung out on its hinges towards the room
+        A.still("safe-door", x - 5 * S, dy + dh + S),
       );
-    } else {
-      const cx0 = dx + dw / 2, cy0 = dy + dh / 2;
-      els.push(
-        div().absolute().left(dx).top(dy).w(dw).h(dh).rounded(S).bg("#4a4e5c").border_1().border_color("#15161c"),
-        div().absolute().left(dx - S).top(dy + 3 * S).w(2 * S).h(3 * S).bg("#22242c"),
-        div().absolute().left(dx - S).top(dy + dh - 6 * S).w(2 * S).h(3 * S).bg("#22242c"),
-        div().absolute().left(cx0 - 5 * S).top(cy0 - 5 * S).size(10 * S).rounded_full().bg("#c9ccd4").border_1().border_color("#15161c"),
-        div().absolute().left(cx0 - 3 * S).top(cy0 - 3 * S).size(6 * S).rounded_full().bg("#8a8f9c"),
-        div().absolute().left(cx0 - S / 2).top(cy0 - 5 * S).w(S).h(3 * S).bg("#d01e2c"),
-        div().absolute().left(dx + dw - 4 * S).top(cy0 - 4 * S).w(2 * S).h(8 * S).rounded(S).bg("#c9ccd4").border_1().border_color("#15161c"),
-      );
-    }
+    } else els.push(A.still("safe-closed", x, f));
     // the hover zone: the safe opens on the day's haul
     els.push(div().id("safe").absolute().left(x - 5 * S).top(top).w(w + 5 * S).h(h).cursor_pointer()
       .on_hover((hov, cx) => { this.safeHover = hov; cx.notify(); }));

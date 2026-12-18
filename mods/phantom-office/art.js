@@ -32,6 +32,9 @@ SIZE["loot-coins"] = [14, 12];
 SIZE["loot-gem"] = [11, 10];
 SIZE["loot-bag"] = [12, 12];
 SIZE["safe-inside"] = [20, 22];
+SIZE["safe-closed"] = [26, 30];
+SIZE["safe-open"] = [26, 30];
+SIZE["safe-door"] = [7, 24];
 
 // Sprite px of empty space over a thief's head in every pose (Kuma's, where her bear hood
 // was). Wherever their feet don't show, typing in a chair or leaning behind the table, they
