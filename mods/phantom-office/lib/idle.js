@@ -13,13 +13,25 @@ function hash(s) {
   return h >>> 0;
 }
 
+// How far back `wantAt` starts a walk it has no memory for: an idler idle for days (or since a
+// garbled time) costs no more than one idle a few minutes.
+const LOOKBACK = 6;
+// The last stint walked for each address and where it wanted to be then, so the next stint goes
+// on from it: one step a stint, and never the same place twice running.
+const walked = new Map();
+
 // Where `address` wants to be in its `stint`-th stint: never where it wanted to be the stint before.
 function wantAt(address, stint) {
-  let want = null;
-  for (let s = 0; s <= stint; s++) {
+  const last = walked.get(address);
+  if (last && last.stint === stint) return last.want;
+  let s = Math.max(0, stint - LOOKBACK), want = null;
+  // go on from the last stint walked, when it is behind this one and not too far
+  if (last && last.stint < stint && last.stint >= s) { s = last.stint + 1; want = last.want; }
+  for (; s <= stint; s++) {
     const was = want;
     want = pick((s === 0 ? FIRST : WEIGHTS).filter(([name]) => name !== was), hash(`${address}:${s}`));
   }
+  walked.set(address, { stint, want });
   return want;
 }
 

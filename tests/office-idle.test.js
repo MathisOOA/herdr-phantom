@@ -62,3 +62,17 @@ test("sitting and napping share the couch's seats; with the cat on it, one seat 
     assert.ok(sat, "somebody sits on the couch, awake");
   }
 });
+
+test("an idler idle since a very old (or garbled) time is planned at once, not by replaying every stint", () => {
+  const cases = [
+    { name: "since the epoch", since: 0, now: 1_797_000_000_000 },
+    { name: "since a time in seconds, not ms", since: 1_797_000_000, now: 1_797_000_000_000 },
+  ];
+  for (const c of cases) {
+    const idle = Array.from({ length: 6 }, (_, k) => ({ address: `a${k}`, since: c.since }));
+    const t0 = Date.now();
+    const plan = idlePlan(idle, c.now);
+    assert.ok(Date.now() - t0 < 200, `${c.name}: took ${Date.now() - t0} ms`);
+    assert.equal(Object.keys(plan).length, 6, c.name);
+  }
+});
