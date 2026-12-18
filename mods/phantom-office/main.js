@@ -28,12 +28,15 @@ import { spread } from "./lib/wall.js";
 import { idlePlan } from "./lib/idle.js";
 import { calendarFace, dartCorner } from "./lib/calendar.js";
 import { separate, clearOf } from "./lib/crowd.js";
+import { catLegs, treeSpots, kickYarn } from "./lib/cat.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
 const WEATHER = false;
 const WALK_SPEED = 0.16; // px per ms
 const CAT_SPEED = 0.12;
+const CAT_HOP = 0.32; // px per ms, up or down the cat tree, on or off a desk
+const YARN_SWATS = 4, YARN_ROLL = 900;
 const SWEAT_AFTER = 30 * 60 * 1000;
 const MUGS_AFTER = 60 * 60 * 1000;
 const PARTY_FINISHES = 3, PARTY_WINDOW = 5 * 60 * 1000, PARTY_LENGTH = 8 * 60 * 1000;
@@ -433,17 +436,30 @@ export default class Office extends View {
     const c = this.cat;
     if (c.goal === "play" && !force) return false;
     if (c.goal === "sleep" && this.away.includes(c.desk) && Date.now() - c.since < 60000) return false;
-    if (["couch", "perch", "groom"].includes(c.goal) && Date.now() - c.since < 45000) return false;
+    if (c.goal === "treebed" && Date.now() - c.since < 75000) return false;
+    if (["couch", "perch", "groom", "ledge"].includes(c.goal) && Date.now() - c.since < 45000) return false;
+    // after the yarn till it's had a few good swats at it
+    if (c.goal === "yarn" && !force && (c.bats ?? 0) < YARN_SWATS && Date.now() - c.since < 60000) return false;
     const roll = Math.random();
-    if (this.away.length && roll < 0.3) {
+    const tree = g.at.tree != null;
+    if (this.away.length && roll < 0.2) {
       this.cat = { goal: "sleep", desk: this.away[Math.floor(Math.random() * this.away.length)], since: Date.now() };
-    } else if (roll < 0.45 && (this.napping ?? 0) < COUCH_SEATS) {
+    } else if (roll < 0.32 && (this.napping ?? 0) < COUCH_SEATS) {
       // curled up on the end of the couch
       this.cat = { goal: "couch", desk: null, since: Date.now() };
-    } else if (roll < 0.6) {
+    } else if (tree && roll < 0.46 && c.goal !== "treebed") {
+      // up the cat tree, asleep in the bed on top
+      this.cat = { goal: "treebed", desk: null, since: Date.now() };
+    } else if (tree && roll < 0.56 && c.goal !== "ledge") {
+      // on the tree's ledge, watching the room
+      this.cat = { goal: "ledge", desk: null, since: Date.now() };
+    } else if (tree && roll < 0.72 && c.goal !== "yarn") {
+      // chasing the yarn round the lounge
+      this.cat = { goal: "yarn", desk: null, bats: 0, since: Date.now() };
+    } else if (roll < 0.8) {
       // up on the heist table, keeping watch over the plans
       this.cat = { goal: "perch", desk: null, x: Math.round(g.table.x + g.table.w * (0.3 + Math.random() * 0.4)), since: Date.now() };
-    } else if (roll < 0.75) {
+    } else if (roll < 0.9) {
       // washing, somewhere on the floor
       const span = g.couchX + A.w("couch-lavender") - g.x0;
       this.cat = { goal: "groom", desk: null, x: Math.round(g.x0 + Math.random() * span), since: Date.now() };
@@ -626,6 +642,7 @@ export default class Office extends View {
         ...this.leavers(g, now),
         ...(party ? [this.courier(party, counter, courierTrip, g, now, cx)] : []),
         this.kitty(g, cx),
+        ...this.yarnBall(g, cx),
         ...this.coffeeTable(g, pizzaHere),
         ...(dark ? this.night(W, H, g, byDesk, deskCount, when) : this.screenGlow(g, byDesk, deskCount, 0.07)),
         ...this.vignette(W, H),
@@ -856,7 +873,7 @@ export default class Office extends View {
       A.still("couch-lavender", at.couch, f),
       ...(at.armchair == null ? [] : [A.still("armchair", at.armchair, f)]),
       ...(at.lamp == null ? [] : [A.still("floorlamp", at.lamp, f)]),
-      ...(at.tree == null ? [] : [A.still("cattree", at.tree, f), A.still("t-catbowl", at.tree - 6 * S, f + 5 * S), A.still("t-yarn", at.tree + 30 * S, f + 6 * S)]),
+      ...(at.tree == null ? [] : [A.still("cattree", at.tree, f), A.still("t-catbowl", at.tree - 6 * S, f + 5 * S)]),
       when === "winter" ? A.still("xmastree", at.plantL - 5 * S, f) : A.still("fig", at.plantL, f),
     ];
     if (when === "halloween") els.push(
@@ -1542,9 +1559,40 @@ export default class Office extends View {
       .child(div().absolute().left(22).top(35).size(4).rounded_full().bg("#ffffff").border_1().border_color("#5b4a5e"));
   }
 
+  // The yarn, wherever the cat last swatted it in the lounge (between the bar and the tree).
+  yarnSpan(g) {
+    return [g.at.counter, g.at.tree + A.w("cattree") - A.w("t-yarn")];
+  }
+
+  yarnBall(g, cx) {
+    if (g.at.tree == null) return [];
+    const S = g.S, [lo, hi] = this.yarnSpan(g);
+    this.yarn ??= { x: g.at.tree + 30 * S, until: 0 };
+    const x = Math.min(hi, Math.max(lo, this.yarn.x));
+    const rolling = Date.now() < this.yarn.until;
+    const ball = A.still("t-yarn", 0, A.h("t-yarn"));
+    return [div().id("yarn").absolute().left(x).top(g.floorY + 6 * S - A.h("t-yarn")).w(A.w("t-yarn")).h(A.h("t-yarn"))
+      .transition("left", { duration: YARN_ROLL, easing: "ease-out" })
+      .child(rolling ? div().absolute().size_full().child(ball).loop("top", { from: 0, to: -2 * S, period: 220, easing: "ease-out" }) : ball)];
+  }
+
+  // A swat at the yarn: it rolls off, and the cat goes after it.
+  swat(g, c) {
+    const [lo, hi] = this.yarnSpan(g);
+    const now = Date.now();
+    this.yarn = { x: kickYarn(this.yarn.x, lo, hi, Math.random(), g.S), until: now + YARN_ROLL };
+    c.bats = (c.bats ?? 0) + 1;
+    c.swatAt = now;
+  }
+
   kitty(g, cx) {
     const S = g.S;
     const c = this.cat;
+    const spots = g.at.tree != null ? treeSpots(g.at.tree, g.floorY, S) : null;
+    // up the tree or after the yarn need the tree (a narrow room has none): sit instead
+    if (!spots && ["treebed", "ledge", "yarn"].includes(c.goal)) this.cat = { goal: "sit", desk: null, since: c.since };
+    const bed = this.cat.goal === "treebed", ledge = this.cat.goal === "ledge", yarn = this.cat.goal === "yarn";
+    if (this.cat !== c) return this.kitty(g, cx);
     const onDesk = c.goal === "sleep";
     const pos = onDesk ? g.deskPos(c.desk) : null;
     const couch = c.goal === "couch", perch = c.goal === "perch", play = c.goal === "play", groom = c.goal === "groom" || play;
@@ -1553,24 +1601,64 @@ export default class Office extends View {
     // never in front of anyone: on the table or on the floor, it settles where nobody is
     if (perch) x = clearOf(x, this.peopleX ?? [], CAT_CLEAR * S, g.table.x + 10 * S, g.table.x + g.table.w - 10 * S);
     else if (!onDesk && !couch && !play) x = clearOf(x, this.peopleX ?? [], CAT_CLEAR * S, g.x0, g.couchX + A.w("couch-lavender"));
-    const y = onDesk ? pos.y - A.surface(c.desk) + 4 * S : couch ? g.floorY - 13 * S : perch ? g.table.top + 2 * S
+    let y = onDesk ? pos.y - A.surface(c.desk) + 4 * S : couch ? g.floorY - 13 * S : perch ? g.table.top + 2 * S
       : play ? g.floorY + 8 * S : g.floorY + 2 * S;
-    const at = this.walk("cat", `${c.goal}-${c.desk}-${c.since}`, x, y, CAT_SPEED, cx);
+    if (bed) ({ x, y } = spots.bed);
+    if (ledge) ({ x, y } = spots.ledge);
+    // after the yarn: sit just beside it, on the side it comes from
+    const was = this.at.cat;
+    let yside = 1;
+    if (yarn) {
+      this.yarn ??= { x: g.at.tree + 30 * S, until: 0 };
+      const mid = this.yarn.x + A.w("t-yarn") / 2;
+      yside = (was?.x ?? 0) <= mid ? -1 : 1;
+      x = mid + yside * 13 * S;
+      y = g.floorY + 2 * S;
+    }
+    // It walks the floor and hops up or down; never glides through the air. Mid-walk, it finishes
+    // the leg it's on first.
+    const spot = `${c.goal}-${c.desk}-${c.since}`;
+    const legs = was ? catLegs({ x: was.x, y: was.y }, { x, y }, 8 * S) : [];
+    const busy = was && Date.now() < was.until;
+    let at;
+    if (legs.length === 2 && busy) at = was;
+    else {
+      const [to] = legs.length === 2 ? legs : [{ x, y }];
+      const hop = was && Math.abs(to.x - was.x) <= 2 && Math.abs(to.y - was.y) > 2;
+      at = this.walk("cat", legs.length === 2 ? `${spot}#1` : spot, to.x, to.y, hop ? CAT_HOP : CAT_SPEED, cx);
+    }
     const walking = Date.now() < at.until;
-    if (walking) at.face = Math.sign(at.x - at.fromX) || 1;
-    else if (play) at.face = -1;
+    if (walking && at.x !== at.fromX) at.face = Math.sign(at.x - at.fromX) || 1;
+    else if (play || ledge) at.face = -1;
+    else if (yarn && !walking) at.face = -yside;
+    // Sitting by the yarn, it swats it every couple of seconds, and the chase is on again.
+    const there = yarn && !walking && at.spot === spot;
+    if (there && !c.swatting) {
+      c.swatting = true;
+      cx.timer.after(1200 + Math.random() * 1600, (cx) => {
+        c.swatting = false;
+        if (this.cat !== c || c.goal !== "yarn") return;
+        this.swat(g, c);
+        if (c.bats >= YARN_SWATS) cx.timer.after(YARN_ROLL + 2500, (cx) => { if (this.cat === c && this.wanderCat(true)) cx.notify(); });
+        cx.timer.after(YARN_ROLL + 30, (cx) => cx.notify());
+        cx.notify();
+      });
+    }
+    const pounce = there && Date.now() - (c.swatAt ?? 0) < 500;
     const side = (at.face ?? 1) < 0 ? "-l" : "";
     return div().id("cat").absolute().left(at.x - (A.CAT_W / 2) * S).top(at.y - A.CAT_H * S).w(A.CAT_W * S).h(A.CAT_H * S)
       .transition("left", { duration: at.dur, easing: "ease-in-out" })
       .transition("top", { duration: at.dur, easing: "ease-in-out" })
-      .child(groom && !walking
-        ? div().absolute().size_full().child(A.kitty("sit" + side)).loop("top", { from: 0, to: S, period: 420, easing: "ease-in-out" })
-        : A.kitty((walking ? "walk" : onDesk || couch ? "sleep" : "sit") + side))
+      .child((groom || there) && !walking
+        ? div().absolute().size_full().child(A.kitty("sit" + side)).loop("top", { from: 0, to: there ? 2 * S : S, period: there ? 300 : 420, easing: "ease-in-out" })
+        : A.kitty((walking ? "walk" : onDesk || couch || bed ? "sleep" : "sit") + side))
+      .when(pounce, (el) => el.child(div().absolute().left((A.CAT_W / 2 + (side ? -16 : 12)) * S).top(16 * S).text_size(9).font_bold()
+        .text_color("#ffd36a").child("!")))
       .when(groom && !play && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 + (side ? -9 : 7)) * S).top(6 * S).size(2 * S).rounded_full().bg("#ff9ab0")
         .loop("opacity", { from: 0, to: 1, period: 420 })))
       .when(play && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 - 4) * S).text_size(10).text_color("#ff6b8a").child("♥")
         .loop("top", { from: 0, to: -10 * S, period: 1400, easing: "ease-out" }).loop("opacity", { from: 1, to: 0, period: 1400, easing: "ease-out" })))
-      .when((onDesk || couch) && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 + 12) * S).top(0).text_size(9).font_bold()
+      .when((onDesk || couch || bed) && !walking, (el) => el.child(div().absolute().left((A.CAT_W / 2 + 12) * S).top(0).text_size(9).font_bold()
         .text_color("#8b78d6").frames(["z", "zz", "zzz", ""], 800)));
   }
 
