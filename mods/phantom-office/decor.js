@@ -255,25 +255,38 @@ export function dartboard(x, y) {
 }
 
 // The crew's wall calendar, the day shown big like a game's day screen: a red header with the
-// month on its rings, the day in black with a red shadow, the weekday on a slanted black tab, the
-// part of the day under it, and a torn edge where yesterday was ripped off. `face` from lib/calendar.js.
+// month, hung from two rings; the day in black over a red echo; the weekday on a black tab with a
+// red one offset behind it, sticking out of the left edge (red at the weekend); the part of the
+// day with a sun or a moon; a torn edge where yesterday was ripped off. `face` from lib/calendar.js.
 export function calendar(x, y, face) {
-  const w = 58, h = 70;
-  const torn = Array.from({ length: 10 }, (_, k) => div().absolute().left(k * 6).top(h - 3).w(3).h(3).bg("#efe8d8"));
+  const w = 58, h = 78, paper = "#efe8d8", ink = "#121014", red = "#d01e2c";
+  const weekend = face.weekday === "SAT" || face.weekday === "SUN";
+  const torn = Array.from({ length: 10 }, (_, k) => div().absolute().left(k * 6).top(h - 3).w(3).h(3).bg(paper));
+  const day = (dx, dy, color) => div().absolute().left(dx).top(dy).w(w).flex().justify_center()
+    .child(div().whitespace_nowrap().font_family(DISPLAY_FONT).text_size(32).line_height(1).text_color(color).child(face.day));
+  const night = face.part === "NIGHT" || face.part === "EVENING";
+  const icon = night
+    ? div().relative().size(7).child(div().absolute().size(7).rounded_full().bg("#f0c040"))
+        .child(div().absolute().left(2).top(-1).size(6).rounded_full().bg(paper))
+    : div().size(7).rounded_full().bg("#f0a020").border_1().border_color("#f6cf5a");
   return div().absolute().left(x).top(y).w(w).h(h + 3)
-    .child(div().absolute().left(2).top(3).w(w).h(h).bg("#00000066"))
-    .child(div().absolute().left(0).top(0).w(w).h(h - 3).bg("#efe8d8"))
+    .child(div().absolute().left(3).top(3).w(w).h(h).bg("#00000066"))
+    .child(div().absolute().left(0).top(0).w(w).h(h - 3).bg(paper))
+    // the sheets underneath, a sliver of each at the bottom
+    .child(div().absolute().left(1).top(h - 4).w(w - 2).h(1).bg("#c9bfa8"))
     .children(torn)
-    .child(div().absolute().left(0).top(0).w(w).h(15).bg("#d01e2c").flex().items_center().justify_center()
+    .child(div().absolute().left(0).top(0).w(w).h(16).bg(red).flex().items_center().justify_center()
       .font_family(DISPLAY_FONT).text_size(11).text_color("#fff8ec").child(face.month))
-    .children([12, w - 16].map((rx) => div().absolute().left(rx).top(-3).w(4).h(7).rounded(2).bg("#121014")))
-    .child(div().absolute().left(0).top(15).w(w).flex().justify_center()
-      .child(div().relative()
-        .child(div().absolute().left(2).top(2).whitespace_nowrap().font_family(DISPLAY_FONT).text_size(30).line_height(1).text_color("#d01e2c").child(face.day))
-        .child(div().relative().whitespace_nowrap().font_family(DISPLAY_FONT).text_size(30).line_height(1).text_color("#121014").child(face.day))))
-    .child(div().absolute().left(-3).top(h - 25).px(4).h(10).bg("#121014").flex().items_center()
-      .text_size(7).font_bold().text_color("#fff8ec").child(face.weekday))
-    .child(div().absolute().left(w - 33).top(h - 15).w(31).flex().justify_end().text_size(6).font_bold().text_color("#d01e2c").child(face.part));
+    .child(div().absolute().left(0).top(0).w(w).h(1).bg("#ff5a66"))
+    .child(div().absolute().left(0).top(16).w(w).h(1).bg("#7a0e18"))
+    .children([12, w - 16].map((rx) => div().absolute().left(rx).top(-4).w(4).h(8).rounded(2).bg(ink).border_1().border_color("#3a3438")))
+    .child(day(2, 20, red)).child(day(0, 18, ink))
+    // the weekday: a red tab offset behind a black one, both out past the left edge
+    .child(div().absolute().left(-5).top(49).w(30).h(11).bg(red))
+    .child(div().absolute().left(-7).top(47).px(4).h(11).bg(weekend ? red : ink).border_1().border_color(ink)
+      .flex().items_center().text_size(8).font_bold().text_color("#fff8ec").child(face.weekday))
+    .child(div().absolute().left(w - 46).top(h - 16).w(42).flex().items_center().justify_end().gap(2)
+      .child(icon).child(div().text_size(6).font_bold().text_color(red).child(face.part)));
 }
 
 // The way in and out, on the back wall. Open while someone passes through.
