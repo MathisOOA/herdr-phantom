@@ -245,35 +245,35 @@ export function videoWall(x, y, h, remotes) {
     .child(div().flex().flex_wrap().gap(3).max_w(48 * 3 + 6).max_h(h - 22).overflow_hidden().children(remotes.slice(0, 6).map(tile)));
 }
 
-// The crew's dartboard, hung on the wall: rings of black, red and cream round a gold bull, a
-// black frame, numbers round the rim, and three darts with red flights stuck in it.
-export function dartboard(x, y, r) {
-  const ring = (rr, color) => div().absolute().left(r - rr).top(r - rr).size(2 * rr).rounded_full().bg(color);
-  const els = [
-    div().absolute().left(-1).top(-1).size(2 * r + 2).rounded_full().bg("#000000").opacity(0.35), // shadow on the wall
-    ring(r, "#121014"), ring(r - 3, "#efe8d8"), ring(r - 5, "#d01e2c"), ring(r - 8, "#121014"),
-    ring(r - 10, "#efe8d8"), ring(r - 12, "#d01e2c"), ring(r - 14, "#121014"), ring(3, "#f0c040"),
-  ];
-  // the wires: four thin spokes across the board
-  for (const [w, h] of [[2 * r - 6, 1], [1, 2 * r - 6]]) els.push(div().absolute().left(r - w / 2).top(r - h / 2).w(w).h(h).bg("#3a3438").opacity(0.7));
-  // three darts: a steel shaft out of the board, a red flight at its end
-  const dart = (dx, dy) => [
-    div().absolute().left(r + dx).top(r + dy - 7).w(1).h(7).bg("#c9ccd4"),
-    div().absolute().left(r + dx - 2).top(r + dy - 11).w(5).h(4).bg("#d01e2c"),
-  ];
-  els.push(...dart(-2, -1), ...dart(5, 6), ...dart(-8, 9));
-  return div().absolute().left(x).top(y).size(2 * r).children(els);
+// The crew's dartboard, a pixel sprite drawn by tools/dartboard.py: the board, three darts in it.
+// Drawn half as big again as the other stills, so it holds its own beside the calendar.
+export const DART_SCALE = 1.5;
+export const dartboardW = () => A.w("dartboard", A.S * DART_SCALE);
+export function dartboard(x, y) {
+  const s = A.S * DART_SCALE;
+  return A.still("dartboard", x, y + A.h("dartboard", s), s);
 }
 
-// Beside the dartboard, a little chalk slate with the crew's scores in tally marks.
-export function slate(x, y) {
-  const tally = (n) => div().flex().gap(1).items_end().children(Array.from({ length: n }, (_, k) =>
-    div().w(1).h(k === 4 ? 4 : 7).bg("#e8e4da").opacity(0.85)));
-  const row = (label, n) => div().flex().items_center().gap(3)
-    .child(div().w(10).text_size(6).font_bold().text_color("#e8e4da").child(label)).child(tally(n));
-  return div().absolute().left(x).top(y).w(44).h(48).bg("#2a2e2b").border_2().border_color("#6b4a2e").p(3).flex().flex_col().gap(2)
-    .child(div().text_size(6).font_bold().text_color("#f0c040").child("DARTS"))
-    .child(row("A", 4)).child(row("B", 6)).child(row("C", 2));
+// The crew's wall calendar, the day shown big like a game's day screen: a red header with the
+// month on its rings, the day in black with a red shadow, the weekday on a slanted black tab, the
+// part of the day under it, and a torn edge where yesterday was ripped off. `face` from lib/calendar.js.
+export function calendar(x, y, face) {
+  const w = 58, h = 70;
+  const torn = Array.from({ length: 10 }, (_, k) => div().absolute().left(k * 6).top(h - 3).w(3).h(3).bg("#efe8d8"));
+  return div().absolute().left(x).top(y).w(w).h(h + 3)
+    .child(div().absolute().left(2).top(3).w(w).h(h).bg("#00000066"))
+    .child(div().absolute().left(0).top(0).w(w).h(h - 3).bg("#efe8d8"))
+    .children(torn)
+    .child(div().absolute().left(0).top(0).w(w).h(15).bg("#d01e2c").flex().items_center().justify_center()
+      .font_family(DISPLAY_FONT).text_size(11).text_color("#fff8ec").child(face.month))
+    .children([12, w - 16].map((rx) => div().absolute().left(rx).top(-3).w(4).h(7).rounded(2).bg("#121014")))
+    .child(div().absolute().left(0).top(15).w(w).flex().justify_center()
+      .child(div().relative()
+        .child(div().absolute().left(2).top(2).whitespace_nowrap().font_family(DISPLAY_FONT).text_size(30).line_height(1).text_color("#d01e2c").child(face.day))
+        .child(div().relative().whitespace_nowrap().font_family(DISPLAY_FONT).text_size(30).line_height(1).text_color("#121014").child(face.day))))
+    .child(div().absolute().left(-3).top(h - 25).px(4).h(10).bg("#121014").flex().items_center()
+      .text_size(7).font_bold().text_color("#fff8ec").child(face.weekday))
+    .child(div().absolute().left(w - 33).top(h - 15).w(31).flex().justify_end().text_size(6).font_bold().text_color("#d01e2c").child(face.part));
 }
 
 // The way in and out, on the back wall. Open while someone passes through.

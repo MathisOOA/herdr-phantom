@@ -13,6 +13,7 @@ SIZE["chair-front-black"] = [28, 43];
 SIZE["emblem-mask"] = [34, 17];
 // The gear locker by the door (made by tools/gear-locker.py).
 SIZE["gear-locker"] = [50, 54];
+SIZE["dartboard"] = [36, 36];
 // The hideout bar (made by tools/hideout-bar.py).
 SIZE["bar-counter"] = [60, 66];
 SIZE["coffee-table"] = [52, 16];
