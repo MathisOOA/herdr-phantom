@@ -17,7 +17,7 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   (`tools/biscuit-white-mask.py`; not the rider look, which was dropped on purpose). The furniture is lacquer, leather and crimson. On the wall: THE HEIST BOARD (black, in a red frame like the calling card: on the
   job, stolen, cornered, laying low), the crew's calling card pinned to the wall over a red card (red pixel corners, the crew's emblem, a red
   pixel-art masquerade mask (`tools/emblem.py`), between ransom-note letters, "YOUR BUGS ARE OURS"; a CAUGHT! stamp
-  flashes in its corner while an agent is blocked), and a WANTED poster of the busiest agent.
+  flashes in its corner while an agent is blocked), and a WANTED poster of the busiest agent. The cat clock hangs over the door, above the EXIT sign; between the calling card and the heist board, the crew's dartboard (darts stuck in it) and a chalk slate of tally-mark scores.
   The windows keep evening hours: dusk by day, deep night with stars after 9 pm. Name plates are black with a red edge.
   **No desks: the crew works round one heist table** (red runner, the plans, a candle). One thief sits at each end,
   side-on, typing in a chair; everyone else sits behind it facing the room, in one of the crew's cat-eared office chairs

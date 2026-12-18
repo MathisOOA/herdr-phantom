@@ -64,6 +64,8 @@ const WALL_FURNITURE = ["bookshelf", "fishtank", "claw", "vending", "fridge", "a
 const HANGING = ["hang-ivy", "hang-pink"];
 // How wide the press round WHO ARE THEY? is: the clipping, the front page and the small one.
 const PRESS_W = 156;
+// The dartboard's radius.
+const DART_R = 25;
 
 // Headlines on the newspaper clippings pinned between things on the wall.
 const CLIPPINGS = ["WHO ARE THEY?", "NO TRACE", "WANTED", "CODE STOLEN", "THEY STRIKE AGAIN"];
@@ -685,10 +687,14 @@ export default class Office extends View {
     const plate = this.boardInfo;
     // The calling card hangs in the middle, right over the heist table.
     const cardX = Math.round(g.table.x + g.table.w / 2 - 62);
-    // The cat clock: midway between the calling card and the heist board.
-    const clockX = Math.round((cardX + 124 + zoneX) / 2 - A.w("clock-cat-red") / 2);
+    // The cat clock hangs over the door, above the EXIT sign; where it was, midway between the
+    // calling card and the heist board, the crew's dartboard.
+    const clockX = Math.round(g.doorX + A.w("door") / 2 - A.w("clock-cat-red") / 2);
+    const clockY = Math.max(6, g.wallBase - A.h("door") - 30 - A.h("clock-cat-red"));
+    // (the board and its chalk slate side by side, 2r + 10 + 44 wide, centred in the gap)
+    const dartX = Math.round((cardX + 124 + zoneX) / 2 - (2 * DART_R + 54) / 2);
     els.push(D.callingCard(cardX, 12, winH, blockedNow, cardSignal(withPending(list, all)))); // "?" a question, "!" cornered
-    const busy = [[cardX - 16, cardX + 146], [g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
+    const busy = [[cardX - 16, cardX + 146], [g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [dartX - 14, plate ? plate.rect.x + plate.rect.w + 8 : zoneX + WHITEBOARD_W + 8]];
     const furniture = [...WALL_FURNITURE];
     const base = g.wallBase + 2 * S;
     let pictures = 0, windows = 0, cork = false;
@@ -784,7 +790,8 @@ export default class Office extends View {
     }
     els.push(D.door(g.doorX, g.wallBase, now < (this.doorUntil ?? 0)));
     if (g.at.umbrellas != null) els.push(D.against("umbrellas", g.at.umbrellas, base));
-    els.push(D.clock(clockX, 16, clock(this.now)));
+    els.push(D.clock(clockX, clockY, clock(this.now)));
+    els.push(D.dartboard(dartX, 26, DART_R), D.slate(dartX + 2 * DART_R + 10, 32));
     const board = withPending(list, all);
     const count = (st) => board.filter((a) => a.status === st).length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
