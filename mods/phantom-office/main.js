@@ -726,7 +726,7 @@ export default class Office extends View {
       let after = clipX + 76;
       const pressX = Math.round(Math.max(clipX, Math.min(cardX - 16 - PRESS_W, (gearX + gearW + cardX - 16) / 2 - PRESS_W / 2)));
       if (pressX + PRESS_W <= cardX - 16) {
-        els.push(...this.press(pressX));
+        els.push(...this.press(pressX, { x0: gearX, x1: gearX + gearW, top: base - A.h("gear-locker") * GEAR_SCALE, right: cardX - 16 }));
         after = pressX + PRESS_W;
       } else els.push(this.clipping(clipX, 30, CLIPPINGS[0]));
       // and in what's left before the card, the star's portrait, the video wall or a picture
@@ -780,7 +780,9 @@ export default class Office extends View {
         // centred between the gear locker and the calling card when there is a locker
         const px = gearX == null ? gap - 36
           : Math.round(Math.max(gap - 36, Math.min(cardX - 8 - PRESS_W, (gearX + gearW + cardX) / 2 - PRESS_W / 2)));
-        this.clipsAt.push(gap); els.push(...this.press(px)); busy.push([gap + 30, px + PRESS_W]);
+        this.clipsAt.push(gap);
+        els.push(...this.press(px, gearX == null ? null : { x0: gearX, x1: gearX + gearW, top: base - A.h("gear-locker") * GEAR_SCALE, right: cardX - 8 }));
+        busy.push([gap + 30, px + PRESS_W]);
       }
       else {
         if (k % 2 === 0 && !busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end) this.clipsAt.push(gap);
@@ -926,12 +928,21 @@ export default class Office extends View {
   // WHO ARE THEY? lower on its right (over its edge, under its headline), the small NO TRACE
   // across both under the photo, and JAPAN SAVIORS pinned lowest, over NO TRACE's foot.
   // Only the front page may sit over the gear locker, and it stays high.
-  press(x) {
+  // `locker` ({ x0, x1, top, right }), when the gear locker stands under the press: JAPAN SAVIORS,
+  // the lowest clipping, must not hang behind it, so it moves right of the locker (up to `right`),
+  // or else up above its top.
+  press(x, locker = null) {
+    let jx = x + 22, jy = 86;
+    const jw = 72, jh = 28;
+    if (locker && jx < locker.x1 && jx + jw > locker.x0 && jy + jh > locker.top) {
+      if (locker.x1 + 6 + jw <= locker.right) jx = Math.max(jx, locker.x1 + 6);
+      else jy = Math.max(52, locker.top - jh - 4);
+    }
     return [
       this.frontPage(x, 16),
       this.clipping(x + 80, 42, CLIPPINGS[0]),
       this.smallClip(x + 44, 66, "NO TRACE", 50, 2),
-      this.smallClip(x + 22, 86, "JAPAN SAVIORS", 70, 3),
+      this.smallClip(jx, jy, "JAPAN SAVIORS", 70, 3),
     ];
   }
 
