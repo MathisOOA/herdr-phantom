@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catLegs, treeSpots, kickYarn } from "../mods/phantom-office/lib/cat.js";
+import { catLegs, treeSpots, kickYarn, throwYarn, THROW_CARRY } from "../mods/phantom-office/lib/cat.js";
 
 // The cat never glides through the air: it walks along the floor, then hops up; it hops down
 // first, then walks.
@@ -33,4 +33,18 @@ test("kickYarn", () => {
     { name: "a room too small: stays inside", x: 30, lo: 0, hi: 60, roll: 0.9, S: 1, expected: 60 },
   ];
   for (const c of cases) assert.equal(kickYarn(c.x, c.lo, c.hi, c.roll, c.S), c.expected, c.name);
+});
+
+// Let go of the yarn and it flies on with the pointer's speed over its last moves, then lands
+// in the room. `samples`: where the pointer was ({x, t}), oldest first.
+test("throwYarn", () => {
+  const cases = [
+    { name: "a flick to the right", samples: [{ x: 100, t: 0 }, { x: 120, t: 40 }, { x: 140, t: 80 }], lo: 0, hi: 2000, S: 1, expected: { x: 140 + 0.5 * THROW_CARRY, dur: 400 + 2 * 0.5 * THROW_CARRY } },
+    { name: "a flick to the left", samples: [{ x: 500, t: 0 }, { x: 460, t: 80 }], lo: 0, hi: 2000, S: 1, expected: { x: 460 - 0.5 * THROW_CARRY, dur: 400 + 2 * 0.5 * THROW_CARRY } },
+    { name: "a very hard flick carries 300 sprite px at most", samples: [{ x: 100, t: 0 }, { x: 300, t: 50 }], lo: 0, hi: 5000, S: 2, expected: { x: 300 + 600, dur: 1000 } },
+    { name: "only the last moves count", samples: [{ x: 0, t: 0 }, { x: 300, t: 1000 }, { x: 300, t: 1100 }], lo: 0, hi: 2000, S: 1, expected: { x: 300, dur: 400 } },
+    { name: "just let go: drops where it is", samples: [{ x: 300, t: 0 }], lo: 0, hi: 2000, S: 1, expected: { x: 300, dur: 400 } },
+    { name: "a hard throw stops at the wall", samples: [{ x: 100, t: 0 }, { x: 900, t: 50 }], lo: 0, hi: 1000, S: 1, expected: { x: 1000, dur: 600 } },
+  ];
+  for (const c of cases) assert.deepEqual(throwYarn(c.samples, c.lo, c.hi, c.S), c.expected, c.name);
 });

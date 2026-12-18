@@ -28,7 +28,7 @@ import { spread } from "./lib/wall.js";
 import { idlePlan } from "./lib/idle.js";
 import { calendarFace, dartCorner } from "./lib/calendar.js";
 import { separate, clearOf } from "./lib/crowd.js";
-import { catLegs, treeSpots, kickYarn } from "./lib/cat.js";
+import { catLegs, treeSpots, kickYarn, throwYarn } from "./lib/cat.js";
 
 // Real weather in the windows. Off by default: it sends your IP address to ipapi.co for a
 // rough location, then asks Open-Meteo for the current conditions there.
@@ -563,8 +563,11 @@ export default class Office extends View {
       const mid = px + 14 * S;
       place[player.address] = { spot: "cat", x: px, y: g.floorY + 6 * S, face: 1 };
       // (its spot is worked out on every render: the strip's size can change under it)
-      if (this.cat.goal !== "play") this.cat = { goal: "play", desk: null, since: Date.now() };
-      this.cat.x = mid + 16 * S;
+      // (unless you've just thrown it the yarn: then it's off after that)
+      if ((this.lureUntil ?? 0) < Date.now()) {
+        if (this.cat.goal !== "play") this.cat = { goal: "play", desk: null, since: Date.now() };
+        this.cat.x = mid + 16 * S;
+      }
     } else if (this.cat.goal === "play") this.wanderCat(true);
     // Looking at the objectives board, for a few seconds.
     if (this.boardInfo && this.gather) {
@@ -631,6 +634,8 @@ export default class Office extends View {
 
     return div().id("office").size_full().relative().overflow_hidden().bg("#2b1d22")
       .on_size_change((size, cx) => { this.size = logicalSize(size, settings()?.zoom); cx.notify(); })
+      .on_window_mouse_move((e, cx) => this.dragYarn(e, cx))
+      .on_window_mouse_up("left", (e, cx) => this.dropYarn(cx))
       .children([
         ...this.room(W, H, g, sky(hour), list, all, now, when),
         ...this.treasure(g),
@@ -1559,28 +1564,80 @@ export default class Office extends View {
       .child(div().absolute().left(22).top(35).size(4).rounded_full().bg("#ffffff").border_1().border_color("#5b4a5e"));
   }
 
-  // The yarn, wherever the cat last swatted it in the lounge (between the bar and the tree).
+  // The yarn, wherever it last stopped on the floor: between the door and the room's far end.
   yarnSpan(g) {
-    return [g.at.counter, g.at.tree + A.w("cattree") - A.w("t-yarn")];
+    const S = g.S;
+    return [g.at.door + A.w("door") + 4 * S, Math.min(g.end, this.size.width) - A.w("t-yarn") - 4 * S];
   }
 
+  // The yarn on the floor; grab it with the mouse and the cat follows it about under it; let go
+  // and it flies on, drops and rolls, and the cat runs after it.
   yarnBall(g, cx) {
     if (g.at.tree == null) return [];
     const S = g.S, [lo, hi] = this.yarnSpan(g);
     this.yarn ??= { x: g.at.tree + 30 * S, until: 0 };
-    const x = Math.min(hi, Math.max(lo, this.yarn.x));
-    const rolling = Date.now() < this.yarn.until;
+    const held = Boolean(this.drag);
+    const x = held ? this.yarn.x : Math.min(hi, Math.max(lo, this.yarn.x));
+    const floorTop = g.floorY + 6 * S - A.h("t-yarn");
+    const y = held ? this.yarn.y : floorTop;
+    const flying = !held && this.yarn.dur && Date.now() < this.yarn.landed;
+    const rolling = !held && Date.now() < this.yarn.until;
     const ball = A.still("t-yarn", 0, A.h("t-yarn"));
-    return [div().id("yarn").absolute().left(x).top(g.floorY + 6 * S - A.h("t-yarn")).w(A.w("t-yarn")).h(A.h("t-yarn"))
-      .transition("left", { duration: YARN_ROLL, easing: "ease-out" })
-      .child(rolling ? div().absolute().size_full().child(ball).loop("top", { from: 0, to: -2 * S, period: 220, easing: "ease-out" }) : ball)];
+    const dur = held ? 16 : this.yarn.dur ?? YARN_ROLL;
+    return [div().id("yarn").absolute().left(x).top(y).w(A.w("t-yarn")).h(A.h("t-yarn"))
+      .transition("left", { duration: dur, easing: held ? "linear" : "ease-out" })
+      .transition("top", { duration: held ? 16 : Math.round(dur * 0.7), easing: held ? "linear" : "ease-in" })
+      .when(held, (el) => el.cursor_grabbing()).when(!held, (el) => el.cursor_grab())
+      .on_mouse_down("left", (e, cx) => {
+        this.drag = { samples: [{ x: this.yarn.x, t: Date.now() }] };
+        this.yarn = { ...this.yarn, y: floorTop, until: 0, dur: 0 };
+        this.lure();
+        cx.notify();
+      })
+      .child(rolling && !flying ? div().absolute().size_full().child(ball).loop("top", { from: 0, to: -2 * S, period: 220, easing: "ease-out" }) : ball)];
+  }
+
+  // The cat drops whatever it's doing for the yarn when you pick it up or throw it.
+  lure() {
+    this.lureUntil = Date.now() + 30000;
+    if (this.cat.goal !== "yarn") this.cat = { goal: "yarn", desk: null, bats: 0, since: Date.now() };
+    else this.cat.bats = 0;
+  }
+
+  // The pointer moves while the yarn is held: it follows, inside the room.
+  dragYarn(e, cx) {
+    const g = this.g;
+    if (!this.drag || !g) return;
+    if (!e.pressed_button) return this.dropYarn(cx);
+    const k = e.bounds?.width ? this.size.width / e.bounds.width : 1;
+    const [lo, hi] = this.yarnSpan(g);
+    const w = A.w("t-yarn"), h = A.h("t-yarn");
+    const x = Math.min(hi, Math.max(lo, e.local_position.x * k - w / 2));
+    const y = Math.min(g.floorY + 6 * g.S - h, Math.max(0, e.local_position.y * k - h / 2));
+    this.yarn = { ...this.yarn, x, y };
+    this.drag.samples = [...this.drag.samples.filter((p) => Date.now() - p.t < 200), { x, t: Date.now() }];
+    cx.notify();
+  }
+
+  // Let go: the yarn flies on with the pointer's speed, lands and rolls a little.
+  dropYarn(cx) {
+    const g = this.g;
+    if (!this.drag || !g) return;
+    const [lo, hi] = this.yarnSpan(g);
+    const { x, dur } = throwYarn(this.drag.samples, lo, hi, g.S);
+    const now = Date.now();
+    this.drag = null;
+    this.yarn = { x, until: now + dur + 500, landed: now + Math.round(dur * 0.7), dur };
+    this.lure();
+    cx.timer.after(dur + 530, (cx) => cx.notify());
+    cx.notify();
   }
 
   // A swat at the yarn: it rolls off, and the cat goes after it.
   swat(g, c) {
     const [lo, hi] = this.yarnSpan(g);
     const now = Date.now();
-    this.yarn = { x: kickYarn(this.yarn.x, lo, hi, Math.random(), g.S), until: now + YARN_ROLL };
+    this.yarn = { x: kickYarn(this.yarn.x, lo, hi, Math.random(), g.S), until: now + YARN_ROLL, dur: YARN_ROLL };
     c.bats = (c.bats ?? 0) + 1;
     c.swatAt = now;
   }
@@ -1638,6 +1695,7 @@ export default class Office extends View {
       cx.timer.after(1200 + Math.random() * 1600, (cx) => {
         c.swatting = false;
         if (this.cat !== c || c.goal !== "yarn") return;
+        if (this.drag || Date.now() < (this.yarn.until ?? 0)) return cx.notify(); // in your hand, or still rolling
         this.swat(g, c);
         if (c.bats >= YARN_SWATS) cx.timer.after(YARN_ROLL + 2500, (cx) => { if (this.cat === c && this.wanderCat(true)) cx.notify(); });
         cx.timer.after(YARN_ROLL + 30, (cx) => cx.notify());

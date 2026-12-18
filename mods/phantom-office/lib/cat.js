@@ -28,3 +28,20 @@ export function kickYarn(x, lo, hi, roll, S) {
   }
   return Math.min(hi, Math.max(lo, nx));
 }
+
+// How far (px per px/ms of pointer speed) a thrown yarn carries, and how far at most (sprite px).
+export const THROW_CARRY = 350;
+const THROW_MAX = 300;
+
+// Where a yarn let go of lands, and how long it flies (ms): on with the pointer's speed over the
+// last 100 ms of `samples` ({x, t}, oldest first), never past [lo, hi].
+export function throwYarn(samples, lo, hi, S) {
+  const last = samples.at(-1);
+  const recent = samples.filter((p) => last.t - p.t <= 100);
+  const first = recent[0];
+  const v = last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
+  const carry = Math.max(-THROW_MAX * S, Math.min(THROW_MAX * S, v * THROW_CARRY));
+  const x = Math.min(hi, Math.max(lo, last.x + carry));
+  const dur = Math.min(1100, Math.round(400 + (2 * Math.abs(x - last.x)) / S));
+  return { x, dur };
+}
