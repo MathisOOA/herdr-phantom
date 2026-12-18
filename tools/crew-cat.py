@@ -1,6 +1,6 @@
 """The hideout's cat in the crew's colours, an original look: a black cat (cool charcoal, so it
-still shows on the dark floor and wallpaper) with gold eyes, the crew's red mask across them and a
-red scarf under the chin with a gold bell. Run on the upstream cat sprites (commit b7a5516).
+still shows on the dark floor and wallpaper) with gold eyes and a red scarf under the chin with a gold
+bell (the crew's red mask across the eyes is there, off: MASK). Run on the upstream cat sprites (commit b7a5516).
 
     uv run --with pillow python tools/crew-cat.py ORIGINALS mods/phantom-office/assets
 """
@@ -14,6 +14,7 @@ CHEST = [hexrgb(h) for h in ("#433e52", "#545068")]
 OUTLINE = hexrgb("#0d0a12")
 RED, RED_DARK = hexrgb("#d01e2c"), hexrgb("#8f1420")
 GOLD, GOLD_DARK = hexrgb("#f0c23a"), hexrgb("#b5861d")
+MASK = False  # the red mask across the eyes: tried, and taken off (the cat looks better bare-faced)
 
 def kind(rgb):
     r, g, b = (c / 255 for c in rgb)
@@ -48,7 +49,7 @@ def recolor(small):
             elif k == "dark": o[x, y] = (*OUTLINE, p[3])
 
 def dress(small):
-    """Mask over the eyes, gold eyes, a scarf under the jaw. Works on the recoloured 1x frame."""
+    """Gold eyes (a mask over them if MASK), a scarf under the jaw. Works on the recoloured 1x frame."""
     o = small.load(); W, H = small.size
     opaque = lambda x, y: 0 <= x < W and 0 <= y < H and o[x, y][3] >= 128
     dark = lambda x, y: opaque(x, y) and o[x, y][:3] == OUTLINE
@@ -77,7 +78,7 @@ def dress(small):
     x1, y1 = max(e[2] for e in eyes) + 2, max(e[3] for e in eyes) + 1
     eye_px = {q for e in eyes for q in e[4]}
     open_eyes = True
-    for y in range(y0, y1 + 1):
+    for y in range(y0, y1 + 1) if MASK else ():
         for x in range(x0, x1 + 1):
             if not opaque(x, y) or (x, y) in eye_px or o[x, y][:3] in (OUTLINE, (255, 255, 255)) or min(o[x, y][:3]) > 235: continue
             if not interior(x, y): continue

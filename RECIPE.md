@@ -31,7 +31,7 @@ A black, red and paper-white Herdr layout styled like a heist crew's hideout.
   strip; after that the scene shrinks rather than drop the gear locker or the safe.
   Behaviour is upstream's: working agents type; idle ones walk to the water cooler and nap on the couch after 10
   minutes; a blocked agent waves with a "!" bubble (alarm after 5 minutes); a finished one jumps in confetti.
-  Sub-agents are tiny animals in neckties, remote agents join on a video-call screen, and the crew's cat roams: a black cat with gold eyes, the crew's red mask and a red scarf with a gold bell (`tools/crew-cat.py`, from the upstream cat; asleep, eyes shut, it goes without mask and scarf).
+  Sub-agents are tiny animals in neckties, remote agents join on a video-call screen, and the crew's cat roams: a black cat with gold eyes and a red scarf with a gold bell (`tools/crew-cat.py`, from the upstream cat; asleep, eyes shut, it goes without the scarf).
   Full behaviour: github.com/DustyPolk/herdr-office RECIPE.md.
 - **Work area:** the terminal pane with a 2 px red focus ring, and Files/Changes/Sessions/Music on the right.
 - **SESSIONS (the `S` button, bottom right):** Claude Desktop's sidebar in the hideout's colours. Each space is a
