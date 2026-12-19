@@ -1,11 +1,13 @@
 // Bottom chip bar: agents, model, branch, spend windows, context, stats, timer, actions.
 import { View, div, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, agents, terminals, focused, spaces, settings, shared, setShared, run, exec, appHome, checking, window, playSound } from "herdr";
+import { theme, agents, terminals, focused, spaces, settings, shared, setShared, run, exec, appHome, checking, window, playSound, props, openOverlay, hc, home, readTextFile, writeTextFile } from "herdr";
 import { slantChip, meter, DISPLAY_FONT } from "./kit/ui.js";
 import { agentCountLabel, withPending, alertsFor, ctxLabel, budgetMeter, elapsed, money, singleFlight, planUsage } from "./lib/chips.js";
 import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor, reconcile } from "./lib/voice.js";
 import { MUSIC_SCRIPT, parseNowPlaying, coverFile } from "./kit/lib/music.js";
+import { modelAlias, slashCommand, keepDefaults, switchLabel } from "./lib/switch.js";
+import { modelMenu, SWITCH_KEY, MENU_SIZE } from "./menu.js";
 
 // What Spotify plays, shared with the MUSIC panel and the hideout's record player; polled
 // here, since the status bar is always on screen.
@@ -23,6 +25,11 @@ const VOICE_MSG_MS = 6000;
 const ALERT_DELAY_MS = 500;
 // Written by ~/.claude/statusline-usage.sh, Claude Code's status line command.
 const PLAN_FILE = '"$HOME/.cache/claude-usage.json"';
+// What the MODEL menu last set, per agent address: {model, effort}. The chip shows a picked model
+// until the transcript does, and the picked effort (Claude Code reports it nowhere we read).
+const PICKED_KEY = "phantom.picked";
+// How long to watch Claude Code's settings for the default it saves after /model or /effort.
+const SWITCH_WATCH = 20;
 
 /** A 16px donut: a grey track and a red arc clockwise from the top, `ratio` 0..1 of the way round. */
 function ring(t, ratio) {
@@ -39,6 +46,8 @@ function ring(t, ratio) {
 
 export default class PhantomStatus extends View {
   init(_props, cx) {
+    if (props()?.menu === "model") { this.menu = props(); return; }
+    this.switched = shared(SWITCH_KEY)?.at ?? null; // a request saved before this start is old news
     this.usage = null; // {summary, current}
     this.cwd = null;
     this.planJson = null; // the status line's last rate_limits, as text
@@ -155,8 +164,41 @@ export default class PhantomStatus extends View {
     }
   }
 
+  // Type /model or /effort into one agent's terminal, then put back the default Claude Code saved,
+  // so the choice stays with that agent.
+  switchAgent(cx, req) {
+    const cmd = slashCommand(req.kind, req.value);
+    if (!cmd) return;
+    const path = `${home()}/.claude/settings.json`;
+    cx.spawn(async (cx) => {
+      const before = await readTextFile(path).catch(() => null);
+      const r = await hc(["send", req.agent, cmd, "--json"]).catch(() => null);
+      if (r?.code !== 0) {
+        let why = "";
+        try { why = JSON.parse(r.stdout || r.stderr).error.message; } catch { /* no reason given */ }
+        this.say(cx, `Switch failed${why ? `: ${why}` : ""}`);
+        cx.notify();
+        return;
+      }
+      const picked = shared(PICKED_KEY) ?? {};
+      setShared(PICKED_KEY, { ...picked, [req.agent]: { ...picked[req.agent], [req.kind]: req.value } });
+      cx.notify();
+      if (before == null) return;
+      for (let i = 0; i < SWITCH_WATCH; i++) {
+        await exec("sleep", ["0.3"], { timeout: 5000 }).catch(() => null);
+        const now = await readTextFile(path).catch(() => null);
+        if (now == null || now === before) continue;
+        try {
+          await writeTextFile(path, JSON.stringify(keepDefaults(JSON.parse(before), JSON.parse(now)), null, 2) + "\n", now);
+        } catch { /* changed again under us: leave it */ }
+        return;
+      }
+    });
+  }
+
   render(cx) {
     const t = theme();
+    if (this.menu) return modelMenu(t, this.menu);
     const f = focused();
     if (!checking() && (f?.cwd ?? null) !== this.cwd) this.refresh(cx);
     const all = withPending(agents(), terminals());
@@ -170,6 +212,17 @@ export default class PhantomStatus extends View {
     const ctx = ctxLabel(current);
     const plan = planUsage(this.planJson, Date.now() / 1000);
     const timer = shared(TIMER_KEY);
+    const req = shared(SWITCH_KEY);
+    if (!checking() && req && req.at !== this.switched) {
+      this.switched = req.at;
+      this.switchAgent(cx, req);
+    }
+    let picked = focusedAgent ? shared(PICKED_KEY)?.[focusedAgent.address] ?? null : null;
+    if (picked?.model && modelAlias(current?.model) === picked.model) {
+      // The transcript shows it now: stop overriding, so a later /model typed by hand shows too.
+      picked = { effort: picked.effort };
+      setShared(PICKED_KEY, { ...shared(PICKED_KEY), [focusedAgent.address]: picked });
+    }
 
     const text = (v, color = t.foreground) => div().font_family(DISPLAY_FONT).text_size(13).text_color(color).child(v);
     const dim = (v) => div().text_size(11.5).text_color(t.dim).child(v);
@@ -191,7 +244,12 @@ export default class PhantomStatus extends View {
 
     const left = h_flex().flex_1().min_w(0).gap(6).items_center().overflow_hidden()
       .child(chip("st-agents", dim("AGENTS"), text(agentCountLabel(all))))
-      .child(chip("st-model", dim("MODEL"), text(current?.model?.replace(/^claude-/, "") ?? "—")))
+      .child(chip("st-model", dim("MODEL"), text(switchLabel(current?.model, isClaude ? picked : null)), dim("▾"))
+        .when(isClaude, (e) => e.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => openOverlay({
+          mod: "phantom-status", kind: "popup", ...MENU_SIZE,
+          props: { menu: "model", agent: focusedAgent.address, model: picked?.model ?? modelAlias(current?.model),
+            effort: picked?.effort ?? null, busy: focusedAgent.status === "working" },
+        }))))
       .when(!!space?.branch, (e) => e.child(chip("st-branch", dim("BRANCH"), div().max_w(140).truncate().text_size(12.5).child(space.branch))))
       .child(chip("st-5h", dim("5H"), meter(t, budgetMeter(s?.last5h.cost ?? 0, budgets.budget5h), 8), text(s ? money(s.last5h.cost) : "…")))
       .child(chip("st-7d", dim("7D"), meter(t, budgetMeter(s?.last7d.cost ?? 0, budgets.budget7d), 8), text(s ? money(s.last7d.cost) : "…")))
