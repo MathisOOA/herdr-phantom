@@ -7,7 +7,7 @@ import { agentCountLabel, withPending, alertsFor, ctxLabel, budgetMeter, elapsed
 import { IDLE, RECORDING, TRANSCRIBING, nextAction, messageFor, reconcile } from "./lib/voice.js";
 import { MUSIC_SCRIPT, parseNowPlaying, coverFile } from "./kit/lib/music.js";
 import { modelAlias, slashCommand, keepDefaults, switchLabel } from "./lib/switch.js";
-import { modelMenu, SWITCH_KEY, MENU_SIZE } from "./menu.js";
+import { ModelMenu, SWITCH_KEY, MENU_SIZE } from "./menu.js";
 
 // What Spotify plays, shared with the MUSIC panel and the hideout's record player; polled
 // here, since the status bar is always on screen.
@@ -46,7 +46,7 @@ function ring(t, ratio) {
 
 export default class PhantomStatus extends View {
   init(_props, cx) {
-    if (props()?.menu === "model") { this.menu = props(); return; }
+    if (props()?.menu === "model") { this.menu = new ModelMenu(props(), cx); return; }
     this.switched = shared(SWITCH_KEY)?.at ?? null; // a request saved before this start is old news
     this.usage = null; // {summary, current}
     this.cwd = null;
@@ -198,7 +198,7 @@ export default class PhantomStatus extends View {
 
   render(cx) {
     const t = theme();
-    if (this.menu) return modelMenu(t, this.menu);
+    if (this.menu) return this.menu.render(t);
     const f = focused();
     if (!checking() && (f?.cwd ?? null) !== this.cwd) this.refresh(cx);
     const all = withPending(agents(), terminals());
